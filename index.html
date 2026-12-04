@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>/* 12-04 media-c: Whop's checkout can come back as ?receipt_id=…&checkout_status=success without our ?bought=1 (bizz-n18 live test). Read that as bought=1 and drop Whop's payment ids from the address, before any other script or the counter runs. */(function(){try{var q=new URLSearchParams(location.search);if(q.get('checkout_status')!=='success')return;['receipt_id','payment_id','checkout_status','status','state_id'].forEach(function(k){q.delete(k);});q.set('bought','1');history.replaceState(null,'',location.pathname+'?'+q.toString()+location.hash);}catch(e){}})();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Knit Grade: grade a knitting pattern into every size</title>
 <meta name="description" content="Free grading calculator for knitwear designers. Enter your gauge and finished measurements per size; get stitch and row counts that fit your stitch repeat, increase and decrease spacing for every size, and pattern text written S (M, L, XL) ready to paste.">
@@ -60,6 +61,7 @@ textarea{min-height:200px;font-size:15px;line-height:1.55}
 .pats{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
 .pats > div{flex:1 1 240px}
 #exNote{background:var(--yarn);color:var(--yarnInk);border-radius:10px;padding:10px 14px;margin:14px 0 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-weight:600}
+.warnbar{background:var(--redBg);color:var(--red);border-radius:10px;padding:10px 14px;margin:14px 0 0;font-weight:700}
 #exNote .btn{background:var(--ink);border-color:var(--ink)}
 /* gauge */
 .gauge{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:17px}
@@ -104,6 +106,8 @@ table.gt{border-collapse:separate;border-spacing:0;min-width:100%}
 .res .bad{color:var(--red);font-weight:700}
 tr.k-f td.sz,tr.k-s td.sz{background:#f3efe8}
 .addRow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.gate{background:var(--yarn);color:var(--yarnInk);border-radius:10px;padding:8px 12px;margin:10px 0 0;font-weight:600}
+.gate a{font-weight:800}
 .legend{font-size:14.5px;color:var(--ink2);margin-top:8px}
 /* text */
 .tgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:8px}
@@ -155,6 +159,8 @@ footer.site{margin:40px 0 30px;font-size:15px}
       <div><label for="patName">Name</label><input type="text" id="patName" maxlength="80"></div>
       <div class="row" style="flex:0 1 auto"><button class="btn ghost small" id="btnNew">New pattern</button><button class="btn ghost small" id="btnDup">Copy this one</button><button class="btn ghost small" id="btnDel">Delete</button></div>
     </div>
+    <p class="gate" id="patGate" hidden></p>
+    <div id="saveWarn" class="warnbar" hidden>This browser isn't saving your work (private window, or storage is full or blocked). Use "Download as CSV" before you close the page.</div>
     <div id="exNote" hidden><span>This is an example pullover, filled in so you can see how it works. Change anything, or start your own.</span><button class="btn small" id="btnMine">Start my own pattern</button></div>
 
     <div class="hrow" style="margin-top:18px"><span class="step">1</span><h2 id="h1s">Gauge</h2></div>
@@ -170,6 +176,7 @@ footer.site{margin:40px 0 30px;font-size:15px}
   <section class="card" aria-labelledby="h2s">
     <div class="hrow"><span class="step">2</span><h2 id="h2s">Finished measurements per size</h2></div>
     <p class="help">One row per measurement in the pattern. <b>Width</b> rows give stitches, <b>Length</b> rows give rows. Each count is rounded to your repeat (for 2×2 rib flat: a multiple of 4, plus 2), and the finished size it really gives is shown under it, in red when it lands more than <input type="text" inputmode="decimal" id="tol" style="width:64px;min-height:34px;padding:2px 6px;display:inline-block;text-align:center"> <span id="tolU">in</span> off. Paste a row of numbers from your spreadsheet into the first size and it fills across.</p>
+    <p class="gate" id="gateNote" hidden></p>
     <div class="tw"><table class="gt" id="gt"></table></div>
     <div class="addRow">
       <button class="btn small" data-add="w">+ Width (stitches)</button>
@@ -179,7 +186,7 @@ footer.site{margin:40px 0 30px;font-size:15px}
       <button class="btn ghost small" data-add="m">+ Measurement only</button>
       <button class="btn ghost small" id="btnCsv">Download as CSV</button>
     </div>
-    <p class="legend"><b>Shaping</b> spreads the increases or decreases between two stitch counts over a row count, size by size: "every 8 rows 5 times, then every 10 rows 3 times". <b>Formula</b> works from other rows' counts by their short name, like <code>(body - neck) / 2</code>.</p>
+    <p class="legend"><b>Shaping</b> spreads the increases or decreases between two stitch counts over a row count, size by size: "every 8 rows 5 times, then every 10 rows 3 times". Rows count from the first row of the shaped section; each shaping row is the last row of its group (rows 8, 16, …), and "plain at end" keeps that much straight before the next step. <b>Formula</b> works from other rows' counts by their short name, like <code>(body - neck) / 2</code>.</p>
   </section>
 
   <section class="card" aria-labelledby="h3s">
@@ -244,9 +251,12 @@ var KG = (function(){
 
   /* ---------- numbers ---------- */
   // "34", "34.5", "34,5" (comma decimal), " 34 " -> 34; "" / junk -> null. Fractions "34 1/2" and "1/2" too (US designers write them).
+  var UFRAC = {'¼': '1/4', '½': '1/2', '¾': '3/4', '⅛': '1/8', '⅜': '3/8', '⅝': '5/8', '⅞': '7/8', '⅓': '1/3', '⅔': '2/3'};
   function num(s){
     if(typeof s === 'number') return isFinite(s) ? s : null;
-    s = String(s == null ? '' : s).trim().replace(/[″"]|in$|cm$/gi, '').trim();
+    s = String(s == null ? '' : s).trim().replace(/\s*(″|"|inches|inch|in\.?|cm\.?)$/i, '').trim();
+    s = s.replace(/\s*([¼½¾⅛⅜⅝⅞⅓⅔])/g, function(_, f){ return ' ' + UFRAC[f]; }).trim();   // 34½ -> 34 1/2
+    s = s.replace(/^(\d+)-(\d+\/\d+)$/, '$1 $2');                                             // 34-1/2 -> 34 1/2
     if(!s) return null;
     var m = /^(-?\d+)\s+(\d+)\/(\d+)$/.exec(s);
     if(m){ var d = +m[3]; if(!d) return null; var w = +m[1]; return w < 0 ? w - (+m[2]) / d : w + (+m[2]) / d; }
@@ -275,9 +285,18 @@ var KG = (function(){
     if(value == null || !(perUnit > 0)) return null;
     return snap(value * perUnit, mult, plus, mode);
   }
+  // "4+2" typed in the multiple box means multiple of 4 plus 2
+  function repeat(mult, plus){
+    var m = /^\s*[x×*]?\s*(\d+)\s*\+\s*(\d+)\s*$/.exec(String(mult == null ? '' : mult));
+    if(m) return {mult: +m[1], plus: +m[2], ok: true};
+    var a = String(mult == null ? '' : mult).trim() === '' ? 1 : num(String(mult).replace(/^[x×*]\s*/, ''));
+    var b = String(plus == null ? '' : plus).trim() === '' ? 0 : num(plus);
+    var ok = a != null && b != null && a >= 1 && Math.round(a) === a && Math.round(b) === b;
+    return {mult: ok ? a : 1, plus: ok ? b : 0, ok: ok};
+  }
   function snap(raw, mult, plus, mode){
     if(raw == null || !isFinite(raw)) return null;
-    mult = Math.max(1, Math.round(mult || 1)); plus = Math.round(plus || 0);
+    var rp = repeat(mult, plus); mult = rp.mult; plus = rp.plus;
     var k = (raw - plus) / mult, eps = 1e-9;
     if(mode === 'up') k = Math.ceil(k - eps);
     else if(mode === 'down') k = Math.floor(k + eps);
@@ -408,14 +427,16 @@ var KG = (function(){
       if(r.kind === 'w' || r.kind === 'l'){
         var per = r.kind === 'w' ? sPer : rPer;
         if(!(per > 0)) res.err = r.kind === 'w' ? 'Enter your stitch gauge' : 'Enter your row gauge';
+        if(!repeat(r.mult, r.plus).ok) res.err = 'Can\'t read the repeat: use whole numbers, like multiple of 4 plus 2';
         for(i = 0; i < n; i++){
           var v = num(r.vals && r.vals[i]);
+          if(v == null && String(r.vals && r.vals[i] || '').trim()){ res.cells.push({unread: true}); continue; }
           if(v == null || !(per > 0)){ res.cells.push(null); continue; }
           var c = countFor(v, per, r.mult, r.plus, r.mode), act = c / per, d = act - v;
           res.cells.push({count: c, target: v, actual: act, diff: d, off: Math.abs(d) > tol + 1e-9, raw: v * per});
         }
       } else if(r.kind === 'm'){
-        for(i = 0; i < n; i++){ var mv = num(r.vals && r.vals[i]); res.cells.push(mv == null ? null : {target: mv, actual: mv}); }
+        for(i = 0; i < n; i++){ var mv = num(r.vals && r.vals[i]); res.cells.push(mv == null ? (String(r.vals && r.vals[i] || '').trim() ? {unread: true} : null) : {target: mv, actual: mv}); }
       } else if(r.kind === 'f'){
         var tree = null;
         try{ tree = parse(r.expr); }catch(e){ res.err = e.message; }
@@ -429,6 +450,7 @@ var KG = (function(){
               if(val == null || !isFinite(val)){ res.cells.push(null); continue; }
               res.cells.push({count: snap(val, r.mult, r.plus, r.mode || 'near'), raw: val});
             }
+            if(!repeat(r.mult, r.plus).ok) res.err = 'Can\'t read the repeat: use whole numbers, like multiple of 4 plus 2';
           }
         }
       } else if(r.kind === 's'){
@@ -460,10 +482,12 @@ var KG = (function(){
   // one number out of a computed row for size i. sub: count (default) | target | actual | times | a | na | b | nb | rest | left
   function pick(row, i, sub){
     if(!row || !row.cells) return null;
-    var c = row.cells[i]; if(!c || c.error) return null;
+    var c = row.cells[i]; if(!c || c.error || c.unread) return null;
     if(row.kind === 's'){
       var k = sub || 'times';
       if(k === 'times' || k === 'events') return c.events;
+      if(k === 'na') return c.a == null ? null : c.na;   // "every – rows – times" where a size has no such step
+      if(k === 'nb') return c.b == null ? null : c.nb;
       return c.hasOwnProperty(k) ? c[k] : null;
     }
     if(row.kind === 'm') return sub === 'count' ? null : c.target;
@@ -476,6 +500,8 @@ var KG = (function(){
   /* ---------- pattern text ---------- */
   // "Cast on {hem} sts." -> "Cast on 88 (96, 104) sts." opts: {once: true} writes a value once when every size has it.
   // {sizes} -> "XS (S, M)". {key.size} -> finished measurement (rounded). Values that don't apply print as "–".
+  var SUBS = {w: ['count', 'sts', 'target', 'size', 'actual'], l: ['count', 'rows', 'target', 'size', 'actual'], f: ['count'], m: ['target', 'size'],
+              s: ['times', 'events', 'a', 'na', 'b', 'nb', 'rest', 'left']};
   function bracket(vals, opts){
     if(!vals.length) return '';
     if(opts && opts.once !== false && vals.every(function(v){ return v === vals[0]; })) return vals[0];
@@ -483,11 +509,12 @@ var KG = (function(){
   }
   function fill(tpl, G, opts){
     opts = opts || {};
-    var unknown = [];
+    var unknown = [], badsub = [];
     var text = String(tpl || '').replace(/\{([A-Za-z_][A-Za-z0-9_]*)(?:\.([A-Za-z]+))?\}/g, function(all, key, sub){
       if(key === 'sizes' && !sub) return bracket(G.sizes.map(function(s){ return s || '?'; }), {once: false});
       var row = G.rows[key];
       if(!row){ unknown.push(all); return all; }
+      if(sub && (SUBS[row.kind] || []).indexOf(sub) < 0){ badsub.push(all); return all; }
       var vals = G.sizes.map(function(s, i){
         var v = pick(row, i, sub);
         if(v == null) return '–';
@@ -496,7 +523,7 @@ var KG = (function(){
       });
       return bracket(vals, opts);
     });
-    return {text: text, unknown: unknown};
+    return {text: text, unknown: unknown, badsub: badsub};
   }
 
   /* ---------- CSV ---------- */
@@ -545,7 +572,7 @@ var KG = (function(){
 
   return {num: num, fmtLen: fmtLen, fmtNum: fmtNum, countFor: countFor, snap: snap, shaping: shaping, ordered: ordered,
           parse: parse, names: names, evalTree: evalTree, grade: grade, pick: pick, bracket: bracket, fill: fill,
-          toCsv: toCsv, csvCell: csvCell, splitPaste: splitPaste, fillAcross: fillAcross, KEY_RE: KEY_RE};
+          toCsv: toCsv, csvCell: csvCell, repeat: repeat, SUBS: SUBS, splitPaste: splitPaste, fillAcross: fillAcross, KEY_RE: KEY_RE};
 })();
 if(typeof module !== 'undefined') module.exports = KG;
 /*CORE-END*/
@@ -620,7 +647,13 @@ function drain(){
   try{ window.goatcounter.count({path: n, title: n, event: true}); }catch(e){}
   setTimeout(function(){ SENDING = false; drain(); }, 700);
 }
-function trackOnce(name){ if(HUSH || ONCE[name]) return; ONCE[name] = 1; track(name); }
+/* these count people, not page loads: once per browser, kept in storage (attack r1 #5) */
+var PERSIST = {'tool-start':1, 'grade-made':1, 'shaping-used':1, 'formula-used':1, 'text-copy':1, 'text-copy-ex':1, 'pattern-2':1, 'example-clear':1, 'paste-used':1, 'fill-across':1, 'tpl-edit':1, 'unit-cm':1, 'share-copy':1};
+function trackOnce(name){
+  if(HUSH || ONCE[name]) return; ONCE[name] = 1;
+  if(PERSIST[name] && !SELFTEST){ var d = lsGet('kg.once', {}); if(!d || typeof d !== 'object') d = {}; if(d[name]) return; d[name] = Date.now(); lsSet('kg.once', d); }
+  track(name);
+}
 
 /* ---------- state ---------- */
 function lsGet(k, d){ try{ var t = localStorage.getItem(k); return t ? JSON.parse(t) : d; }catch(e){ return d; } }
@@ -633,7 +666,7 @@ function newRow(kind, n, P){
   var r = {id: uid(), kind: kind, label: '', key: '', vals: [], mult: '1', plus: '0', mode: 'near', expr: '', from: '', to: '', over: '', per: '2', step: '2', order: 'short', tail: ''};
   for(var i = 0; i < n; i++) r.vals.push('');
   if(kind === 'l') r.mult = '2';
-  if(kind === 's'){ r.per = '2'; r.step = '2'; }
+  if(kind === 's'){ r.per = '2'; r.step = '2'; r.tail = P && P.unit === 'cm' ? '2.5' : '1'; }
   r.key = freeKey(P, {w: 'width', l: 'length', s: 'shaping', f: 'calc', m: 'size'}[kind]);
   return r;
 }
@@ -673,6 +706,7 @@ function validPattern(P){
   P.sizes = P.sizes.slice(0, MAX_S).map(function(s){ return String(s == null ? '' : s).slice(0, 16); });
   if(!P.sizes.length) P.sizes = ['S'];
   P.once = P.once !== false; P.ex = !!P.ex;
+  if(P.exv && typeof P.exv !== 'object') delete P.exv;
   P.rows = P.rows.filter(function(r){ return r && KINDS[r.kind]; }).slice(0, MAX_ROWS);
   P.rows.forEach(function(r){
     if(typeof r.id !== 'string' || !/^[A-Za-z0-9]{1,24}$/.test(r.id)) r.id = uid();
@@ -693,18 +727,21 @@ function load(){
 }
 var S = null; S = load();
 var RAW = null, UNSAVED = false;
-function save(){ var t = JSON.stringify(S); try{ localStorage.setItem(KEY, t); RAW = t; UNSAVED = false; }catch(e){ UNSAVED = true; } }
+function save(){ var t = JSON.stringify(S); try{ localStorage.setItem(KEY, t); RAW = t; UNSAVED = false; }catch(e){ UNSAVED = true; } var w = $('saveWarn'); if(w) w.hidden = !UNSAVED; }
 function P(){ return S.pats[S.cur]; }
+function baseVals(e){ var m = {}; e.rows.forEach(function(r){ m[r.key] = r.vals.slice(); }); return m; }
+function exEdited(p){ var e = example(); return JSON.stringify([p.gSts, p.gRows, p.gLen, p.sizes, p.tpl, p.rows.map(function(r){ return [r.key, r.kind, r.vals, r.mult, r.plus, r.mode, r.expr]; })]) !== JSON.stringify([e.gSts, e.gRows, e.gLen, e.sizes, e.tpl, e.rows.map(function(r){ return [r.key, r.kind, r.vals, r.mult, r.plus, r.mode, r.expr]; })]); }
 function ownCount(){ return Object.keys(S.pats).filter(function(id){ return !S.pats[id].ex; }).length; }
 
 /* ---------- Pro ---------- */
 var PRO = lsGet(PROKEY, null); if(!PRO || typeof PRO !== 'object') PRO = {};
 function isPro(){ return !!(PRO.email || PRO.gift); }
 function say(t){ var el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(say.t); say.t = setTimeout(function(){ el.classList.remove('on'); }, 4200); }
-function proGate(why, ev){
+/* a limit says so where the designer is working; it doesn't pull the page down to the price (attack r1 #7) */
+function proGate(why, ev, where){
   track('pro-limit'); if(ev) track(ev);
-  say(why + ' needs Pro (' + BUY.life.price + ' once or ' + BUY.month.price + ' a month).');
-  $('proSec').scrollIntoView({behavior: 'smooth'});
+  var t = why + ' needs Pro (' + BUY.life.price + ' once or ' + BUY.month.price + ' a month).';
+  var el = $(where || 'gateNote'); if(el){ el.innerHTML = esc(t) + ' <a href="#proSec">See Pro</a>'; el.hidden = false; } else say(t);
 }
 
 /* ---------- render ---------- */
@@ -759,6 +796,28 @@ function summaryOf(r){
   if(r.kind === 's') t += ' · ' + (r.from || '?') + ' → ' + (r.to || '?') + ' over ' + (r.over || '?');
   return t;
 }
+function normKey(v){ return String(v || '').trim().toLowerCase().replace(/\s+/g, '_'); }
+function keyProblem(r, v){
+  var nk = normKey(v);
+  if(!KG.KEY_RE.test(nk)) return 'Short name: start with a letter; only a–z, 0–9 and _';
+  if(nk === 'sizes') return '"sizes" is taken by the size list';
+  if(P().rows.some(function(x){ return x !== r && x.key === nk; })) return 'Another row is already called "' + nk + '"';
+  return '';
+}
+/* rename a row and follow it into formulas, shaping rows and the wording, all at once */
+function rename(r, input){
+  var p = P(), old = r.key, nk = normKey(input.value);
+  if(nk === old){ input.value = old; return; }
+  if(keyProblem(r, input.value)){ input.value = old; $('e_' + r.id).textContent = ''; say('Kept the short name "' + old + '": ' + keyProblem(r, nk).toLowerCase() + '.'); renderResults(); return; }
+  r.key = nk; input.value = nk;
+  if(KG.KEY_RE.test(old)){
+    p.rows.forEach(function(x){ ['from', 'to', 'over'].forEach(function(k){ if(x[k] === old) x[k] = nk; }); if(x.kind === 'f') x.expr = x.expr.replace(new RegExp('\\b' + old + '\\b', 'g'), nk); });
+    p.tpl = p.tpl.replace(new RegExp('\\{' + old + '(\\.[A-Za-z]+)?\\}', 'g'), function(all, sub){ return '{' + nk + (sub || '') + '}'; }); $('tpl').value = p.tpl;
+    if(p.exv && p.exv[old]){ p.exv[nk] = p.exv[old]; delete p.exv[old]; }
+  }
+  save(); started(); refreshPickers(); renderChips(); renderResults(); checkUse();
+  p.rows.forEach(function(x){ if(x.kind === 'f'){ var e = document.querySelector('tr[data-id="' + x.id + '"] [data-f="expr"]'); if(e && e !== document.activeElement) e.value = x.expr; } });
+}
 function refreshPickers(){
   var sts = rowKeys(['w', 'f']), rows = rowKeys(['l', 'f']), none = [['', 'choose…']];
   P().rows.forEach(function(r){
@@ -803,7 +862,8 @@ function renderResults(){
     for(var i = 0; i < p.sizes.length; i++){
       var el = $('c_' + r.id + '_' + i); if(!el) continue;
       var c = row && !dup ? row.cells[i] : null, h = '';
-      if(c){
+      if(c && c.unread) h = '<span class="off">Can\'t read this number</span>';
+      else if(c){
         if(r.kind === 'w' || r.kind === 'l'){
           h = '<b>' + c.count + '</b>' + (r.kind === 'w' ? 'sts' : 'rows') + '<br><span class="' + (c.off ? 'off' : 'fin') + '" title="Finished size this count gives">' + (c.off ? '⚠ ' : '= ') + KG.fmtLen(c.actual, unit) + ' ' + unit + '</span>';
         } else if(r.kind === 'f'){ h = '<b>' + c.count + '</b>' + (Math.abs(c.raw - c.count) > 1e-9 ? '<span class="fin">from ' + KG.fmtNum(c.raw) + '</span>' : ''); }
@@ -829,6 +889,8 @@ function renderText(){
   $('out').textContent = f.text;
   var w = [];
   if(f.unknown.length) w.push('No row with the short name ' + f.unknown.slice(0, 6).join(', ') + '. It is left as typed.');
+  if(f.badsub.length) w.push(f.badsub.slice(0, 6).join(', ') + ': that row has no such number. Use the buttons above the wording.');
+  p.rows.forEach(function(r){ var row = G.rows[r.key]; if(row && row.cells.some(function(c){ return c && c.unread; })) w.push((r.label || r.key) + ': a number can\'t be read and prints as –. Write it like 34, 34.5 or 34 1/2.'); });
   p.rows.forEach(function(r){
     var row = G.rows[r.key]; if(!row || r.kind !== 's') return;
     row.cells.forEach(function(c, i){
@@ -847,17 +909,29 @@ function renderAll(){ renderTop(); renderTable(); renderChips(); renderResults()
 
 /* ---------- usage signals ---------- */
 function started(){ trackOnce('tool-start'); }
+/* "Their own grade": at least 3 sizes and 2 width/length rows with 3+ readable numbers each that are not the example's own numbers
+   (an edited example and a copy of it count where the designer changed them). */
+function ownRows(p){
+  var base = p.ex ? baseVals(example()) : (p.exv || {}), n = p.sizes.length, k = 0;
+  p.rows.forEach(function(r){
+    if(r.kind !== 'w' && r.kind !== 'l') return;
+    var b = base[r.key] || [], mine = 0;
+    r.vals.forEach(function(v, i){ if(KG.num(v) != null && String(v).trim() !== String(b[i] == null ? '' : b[i]).trim()) mine++; });
+    if(mine >= Math.min(3, n)) k++;
+  });
+  return k;
+}
+function gradeOk(p){ return p.sizes.length >= 3 && ownRows(p) >= 2; }
 function checkUse(){
-  var p = P(); if(p.ex || !G) return;
-  var n = p.sizes.length, full = 0;
-  p.rows.forEach(function(r){ if((r.kind === 'w' || r.kind === 'l') && G.rows[r.key] && G.rows[r.key].cells.filter(function(c){ return c; }).length >= Math.min(3, n)) full++; });
-  if(n >= 3 && full >= 2) trackOnce('grade-made');
+  var p = P(); if(!G || !gradeOk(p)) return;
+  trackOnce('grade-made');
   p.rows.forEach(function(r){
     var row = G.rows[r.key];
     if(r.kind === 's' && row && row.cells.some(function(c){ return c && !c.error && c.events; })) trackOnce('shaping-used');
-    if(r.kind === 'f' && row && row.cells.some(function(c){ return c; })) trackOnce('formula-used');
+    if(r.kind === 'f' && row && row.cells.some(function(c){ return c && !c.unread; })) trackOnce('formula-used');
   });
 }
+function copied(){ trackOnce(gradeOk(P()) ? 'text-copy' : 'text-copy-ex'); }   // the last step only counts on their own grade
 
 /* ---------- actions ---------- */
 function row(id){ var r = null; P().rows.forEach(function(x){ if(x.id === id) r = x; }); return r; }
@@ -885,10 +959,13 @@ function convertUnit(to){
   var k = to === 'cm' ? 2.54 : 1 / 2.54;
   function cv(s){ var v = KG.num(s); return v == null ? s : KG.fmtNum(Math.round(v * k * 100) / 100); }
   p.rows.forEach(function(r){ if(r.kind === 'w' || r.kind === 'l' || r.kind === 'm') r.vals = r.vals.map(cv); if(r.kind === 's' && r.tail) r.tail = cv(r.tail); });
-  var gl = KG.num(p.gLen);
-  if(gl === 4 && to === 'cm') p.gLen = '10'; else if(gl === 10 && to === 'in') p.gLen = '4'; else p.gLen = cv(p.gLen);   // 4 in and 10 cm are the usual gauge squares
+  p.gLen = cv(p.gLen);   // exact (4 in = 10.16 cm), so no stitch or row count moves when the units change (attack r1 #3)
   var tl = KG.num(p.tol); p.tol = tl === 0.5 && to === 'cm' ? '1' : tl === 1 && to === 'in' ? '0.5' : cv(p.tol);
-  p.tpl = to === 'cm' ? p.tpl.replace(/\} in\b/g, '} cm') : p.tpl.replace(/\} cm\b/g, '} in');
+  var kinds = {}; p.rows.forEach(function(r){ kinds[r.key] = r.kind; });
+  p.tpl = p.tpl.replace(/\{([a-z][a-z0-9_]*)(?:\.([a-z]+))?\}(\s?)(in|cm)\b/gi, function(all, key, sub, sp, u){   // only a unit printed right after a measurement
+    var len = kinds[key] === 'm' || (sub && /^(target|size|actual)$/i.test(sub) && (kinds[key] === 'w' || kinds[key] === 'l'));
+    return len && u.toLowerCase() !== to ? all.slice(0, all.length - u.length) + to : all;
+  });
   p.unit = to; save(); started(); if(to === 'cm') trackOnce('unit-cm');
   renderAll(); checkUse();
 }
@@ -910,7 +987,7 @@ function pasteInto(t, text){
     }
     for(var i = 0; i < parts.length && s0 + i < p.sizes.length; i++) p.sizes[s0 + i] = parts[i].slice(0, 16);
     trackOnce('paste-used'); changed(true);
-    if(want > p.sizes.length && !isPro()) proGate('The other ' + (want - p.sizes.length) + ' sizes', 'limit-sizes');
+    if(want > p.sizes.length && !isPro()) proGate('Sizes ' + parts.slice(p.sizes.length - s0).join(', ') + ': more than ' + FREE_S + ' sizes', 'limit-sizes');
     return true;
   }
   var tr = t.closest('tr'), r = tr && row(tr.getAttribute('data-id')); if(!r) return false;
@@ -921,11 +998,18 @@ function pasteInto(t, text){
   return true;
 }
 function newPattern(copy){
-  if(!isPro() && ownCount() >= FREE_PATS){ proGate('More than one pattern of your own', 'limit-patterns'); return; }
+  if(!isPro() && ownCount() >= FREE_PATS){ proGate('More than one pattern of your own', 'limit-patterns', 'patGate'); return; }
   var np;
-  if(copy){ np = JSON.parse(JSON.stringify(P())); np.id = uid(); np.name = (np.name || 'Pattern').replace(/^Example: /, '') + ' (copy)'; np.ex = false; np.rows.forEach(function(r){ r.id = uid(); }); }
+  if(copy){
+    np = JSON.parse(JSON.stringify(P())); np.id = uid(); np.name = (np.name || 'Pattern').replace(/^Example: /, '') + ' (copy)';
+    if(P().ex) np.exv = baseVals(example());   // a copy of the example only counts as the designer's own work where its numbers differ
+    np.ex = false; np.rows.forEach(function(r){ r.id = uid(); });
+  }
   else np = blankPattern();
-  if(!copy && S.pats.ex) delete S.pats.ex;   // a fresh start replaces the untouched example
+  if(!copy && S.pats.ex){   // a fresh start replaces the example; ask first if it was changed
+    if(exEdited(S.pats.ex) && !confirm('Start a new pattern? It replaces the example, and the changes you made to the example.')) return;
+    delete S.pats.ex;
+  }
   S.pats[np.id] = np; S.cur = np.id;
   if(ownCount() >= 2) trackOnce('pattern-2');
   save(); started(); renderAll(); $('patName').focus(); $('patName').select();
@@ -1032,15 +1116,7 @@ document.addEventListener('input', function(e){
   var r = row(tr.getAttribute('data-id')); if(!r) return;
   if(t.hasAttribute('data-v')){ r.vals[+t.getAttribute('data-v')] = t.value; changed(false); return; }
   var f = t.getAttribute('data-f');
-  if(f === 'key'){
-    var old = r.key, nk = t.value.trim().toLowerCase().replace(/\s+/g, '_');
-    r.key = nk;
-    if(KG.KEY_RE.test(old) && old !== nk){   // follow the rename everywhere it is used
-      p.rows.forEach(function(x){ ['from', 'to', 'over'].forEach(function(k){ if(x[k] === old) x[k] = nk; }); if(x.kind === 'f') x.expr = x.expr.replace(new RegExp('\\b' + old + '\\b', 'g'), nk); });
-      p.tpl = p.tpl.replace(new RegExp('\\{' + old + '(\\.[A-Za-z]+)?\\}', 'g'), function(all, sub){ return '{' + nk + (sub || '') + '}'; }); $('tpl').value = p.tpl;
-    }
-    save(); started(); renderChips(); renderResults(); checkUse(); return;
-  }
+  if(f === 'key'){ var why = keyProblem(r, t.value); $('e_' + r.id).textContent = why ? why + ' (the old name "' + r.key + '" stays until this is fixed)' : ''; return; }   // renamed on change, not per keystroke (attack r1 #1)
   if(f === 'label' || f === 'expr' || f === 'mult' || f === 'plus' || f === 'tail'){ r[f] = t.value; changed(false); return; }
 });
 document.addEventListener('change', function(e){
@@ -1049,9 +1125,9 @@ document.addEventListener('change', function(e){
   if(t.id === 'once'){ p.once = t.checked; save(); renderText(); return; }
   var tr = t.closest && t.closest('tr[data-id]'); if(!tr) return;
   var r = row(tr.getAttribute('data-id')), f = t.getAttribute('data-f'); if(!r || !f) return;
-  if(f === 'kind'){ var nr = newRow(t.value, p.sizes.length, p); nr.id = r.id; nr.label = r.label; nr.key = r.key; if((t.value === 'w' || t.value === 'l' || t.value === 'm') && (r.kind === 'w' || r.kind === 'l' || r.kind === 'm')) nr.vals = r.vals; p.rows[p.rows.indexOf(r)] = nr; changed(true); return; }
+  if(f === 'kind'){ r.kind = t.value; OPEN[r.id] = 1; changed(true); return; }   // everything else on the row is kept, so switching back loses nothing
   if(['mode', 'from', 'to', 'over', 'per', 'step', 'order'].indexOf(f) >= 0){ r[f] = t.value; changed(false); return; }
-  if(f === 'key') refreshPickers();   // the shaping rows list the new name; the rest of the table stays, so the next click lands
+  if(f === 'key'){ rename(r, t); return; }
 });
 document.addEventListener('toggle', function(e){ var d = e.target; if(d && d.hasAttribute && d.hasAttribute('data-set')){ if(d.open) OPEN[d.getAttribute('data-set')] = 1; else delete OPEN[d.getAttribute('data-set')]; } }, true);
 document.addEventListener('paste', function(e){
@@ -1076,8 +1152,7 @@ document.addEventListener('click', function(e){
     case 'btnMine': track('example-clear'); newPattern(false); return;
     case 'btnCsv': downloadCsv(); return;
     case 'btnCopy':
-      copyText($('out').textContent).then(function(ok){ say(ok ? 'Pattern text copied. Paste it into your pattern.' : 'Couldn\'t copy. Select the text and copy it by hand.'); });
-      if(P().ex) trackOnce('text-copy-ex'); else track('text-copy');
+      copyText($('out').textContent).then(function(ok){ say(ok ? 'Pattern text copied. Paste it into your pattern.' : 'Couldn\'t copy. Select the text and copy it by hand.'); if(ok) copied(); });
       return;
     case 'btnPrint': track('text-print'); window.print(); return;
     case 'btnShare': var L = shareLink(); copyText(L).then(function(ok){ say(ok ? 'Link copied. Paste it into an email, a message or a group post.' : 'Couldn\'t copy. The link is ' + L); }); trackOnce('share-copy'); return;
@@ -1087,11 +1162,18 @@ document.addEventListener('click', function(e){
   }
 });
 ['buyLife', 'buyMonth'].forEach(function(id){ $(id).addEventListener('auxclick', function(e){ if(e.button === 1){ track('buy-click'); track(id === 'buyMonth' ? 'buy-month' : 'buy-life'); } }); });
+$('out').addEventListener('copy', function(){ copied(); });   // copied by hand counts too
 $('proKey').addEventListener('keydown', function(e){ if(e.key === 'Enter') unlock(); });
 /* another tab saved: take its copy when nothing is being typed here, so an old copy never overwrites it */
 window.addEventListener('storage', function(e){
   if(e.key === PROKEY || e.key === null){ var np = lsGet(PROKEY, null); PRO = np && typeof np === 'object' ? np : {}; renderPro(); }
-  if(e.key === KEY || e.key === null){ var a = document.activeElement; if(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.id !== 'proKey') { a.addEventListener('blur', function once(){ a.removeEventListener('blur', once); S = load(); HUSH = true; try{ renderAll(); }finally{ HUSH = false; } }); return; } S = load(); HUSH = true; try{ renderAll(); }finally{ HUSH = false; } }
+  if(e.key === KEY || e.key === null){   // take the other tab's copy at once, so this tab never saves an older one over it (attack r1 #4)
+    var a = document.activeElement, sel = a && a.id ? '#' + a.id : a && a.closest && a.closest('tr[data-id]') && a.getAttribute('data-v') != null ? 'tr[data-id="' + a.closest('tr[data-id]').getAttribute('data-id') + '"] [data-v="' + a.getAttribute('data-v') + '"]' : '';
+    var cur = S.cur; S = load(); if(S.pats[cur]) S.cur = cur;
+    HUSH = true; try{ renderAll(); }finally{ HUSH = false; }
+    if(sel){ var b = document.querySelector(sel); if(b && b.focus) b.focus(); }
+    say('Updated from your other tab.');
+  }
 });
 
 RAW = (function(){ try{ return localStorage.getItem(KEY); }catch(e){ return null; } })();
@@ -1101,6 +1183,7 @@ try{ var seenPro = false, proT = 0; new IntersectionObserver(function(es){ es.fo
   clearTimeout(proT);
   if(x.isIntersecting && !seenPro && !isPro()) proT = setTimeout(function(){ if(!scrolled) return; seenPro = true; track('pro-view'); }, 2000);
 }); }, {threshold: 0.4}).observe($('proSec')); }catch(e){}
+if(SELFTEST){ window.goatcounter = window.goatcounter || {}; window.goatcounter.no_onload = true; }   // a self-test is not a visit: no pageview, only the tagged events
 if(GC_CODE){ var gs = document.createElement('script'); gs.async = true; gs.src = '//gc.zgo.at/count.js'; gs.setAttribute('data-goatcounter', 'https://' + GC_CODE + '.goatcounter.com/count'); document.head.appendChild(gs); }
 (function(){
   var q = new URLSearchParams(location.search);
@@ -1108,7 +1191,7 @@ if(GC_CODE){ var gs = document.createElement('script'); gs.async = true; gs.src 
   if(VIA_EV) track('via-' + VIA_EV);
   if(UNSHARE) track('unshare-' + UNSHARE);
   if(af) track('aff-' + af);
-  if(q.get('bought') === '1'){ trackOnce('bought-return'); if(!isPro()) setTimeout(function(){ $('proSec').scrollIntoView(); $('proKey').focus(); }, 400); }
+  if(q.get('bought') === '1'){ trackOnce('bought-return'); seenPro = true; if(!isPro()) setTimeout(function(){ $('proSec').scrollIntoView(); $('proKey').focus(); }, 400); }   // back from paying: not a pro-view
   if(via.indexOf('selftest') === 0 && q.get('fire') === 'all') ALL_EV.forEach(function(n){ track(n); });   // live check only: every event once, all tagged .selftest*
 })();
 window.KGP = {state: function(){ return S; }, grade: function(){ return G; }, pending: function(){ return QUEUE.length + (SENDING ? 1 : 0); }, queue: function(){ return QUEUE.slice(); }};   // for tests
