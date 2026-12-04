@@ -1,0 +1,1118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Knit Grade: grade a knitting pattern into every size</title>
+<meta name="description" content="Free grading calculator for knitwear designers. Enter your gauge and finished measurements per size; get stitch and row counts that fit your stitch repeat, increase and decrease spacing for every size, and pattern text written S (M, L, XL) ready to paste.">
+<link rel="canonical" href="https://samsbench.com/knit-grade/">
+<meta property="og:title" content="Knit Grade: grade a knitting pattern into every size">
+<meta property="og:description" content="Stitch and row counts for every size, snapped to your stitch repeat, shaping spaced out per size, and the S (M, L, XL) pattern text. Free, no sign-up.">
+<meta property="og:url" content="https://samsbench.com/knit-grade/">
+<meta property="og:image" content="https://samsbench.com/knit-grade/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=Public+Sans:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f4efe6; --card:#fffdf9; --ink:#1e1a22; --ink2:#423b47; --line:#ddd3c4; --line2:#c6b9a5;
+  --wool:#7a2532; --wool2:#9b3343; --yarn:#f0bf4c; --yarnInk:#2a1d00; --red:#b3261e; --redBg:#fbe4e1; --ok:#1f6b45; --okBg:#e0f0e6;
+  --cell:#fbf8f2; --focus:#1d4ed8;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Public Sans",system-ui,sans-serif}
+h1,h2,h3{font-family:Archivo,"Arial Narrow",system-ui,sans-serif;font-stretch:88%;line-height:1.08;margin:0}
+h1{font-weight:900;font-size:clamp(32px,5.4vw,56px);letter-spacing:-.01em;max-width:900px}
+h2{font-weight:800;font-size:clamp(22px,3vw,30px)}
+p{margin:.4em 0}
+a{color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace;font-size:.92em}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.bar{background:var(--wool);color:#fff}
+.bar .wrap{display:flex;align-items:center;gap:14px;min-height:54px}
+.logo{font-family:Archivo,sans-serif;font-stretch:110%;font-weight:900;font-size:20px;display:flex;align-items:center;gap:9px;text-decoration:none}
+.logo svg{flex:none}
+.bar .sp{flex:1}
+.bar a.pro{color:var(--yarn);font-weight:700;text-decoration:none;border:2px solid var(--yarn);border-radius:999px;padding:3px 12px}
+.hero{padding:28px 0 6px}
+.hero p.lead{font-size:clamp(17px,2vw,20px);max-width:820px}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:18px;margin-top:18px}
+.hrow{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.step{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--wool);color:#fff;font-family:Archivo,sans-serif;font-weight:900;flex:none}
+label{font-weight:600}
+input[type=text],input[type=number],input[type=email],select,textarea{border:1.5px solid var(--line2);background:#fff;border-radius:9px;padding:8px 10px;min-height:44px;width:100%}
+textarea{min-height:200px;font-size:15px;line-height:1.55}
+.help{font-size:15px;color:var(--ink2)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 16px;border-radius:10px;border:2px solid var(--wool);background:var(--wool);color:#fff;font-weight:700;text-decoration:none}
+.btn.ghost{background:transparent;color:var(--wool)}
+.btn.small{min-height:38px;padding:5px 12px;font-size:15px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.seg{display:inline-flex;border:2px solid var(--wool);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:#fff;color:var(--wool);font-weight:700;min-height:40px;padding:4px 14px}
+.seg button[aria-pressed=true]{background:var(--wool);color:#fff}
+/* pattern picker + example note */
+.pats{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+.pats > div{flex:1 1 240px}
+#exNote{background:var(--yarn);color:var(--yarnInk);border-radius:10px;padding:10px 14px;margin:14px 0 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-weight:600}
+#exNote .btn{background:var(--ink);border-color:var(--ink)}
+/* gauge */
+.gauge{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:17px}
+.gauge input{width:84px;text-align:center;font-weight:700;font-size:19px}
+.gauge .unitLbl{font-weight:700}
+/* grade table */
+.tw{overflow-x:auto;border:1.5px solid var(--line);border-radius:12px;background:#fff;margin-top:12px;-webkit-overflow-scrolling:touch}
+table.gt{border-collapse:separate;border-spacing:0;min-width:100%}
+.gt th,.gt td{border-bottom:1.5px solid var(--line);vertical-align:top;padding:8px}
+.gt thead th{background:#f7f2ea;text-align:left;font-size:14px;position:sticky;top:0;z-index:2}
+.gt .part{position:sticky;left:0;z-index:1;background:#fff;border-right:1.5px solid var(--line);width:300px;min-width:300px;max-width:300px}
+.gt thead .part{z-index:3;background:#f7f2ea}
+.gt td.sz{min-width:104px;width:104px;background:var(--cell)}
+.gt th.sz{min-width:104px}
+.gt th.sz input{font-weight:700;text-align:center;min-height:38px;padding:4px 6px}
+.gt th.add{min-width:64px;vertical-align:middle}
+.gt td.sz input{min-height:38px;padding:4px 6px;text-align:center}
+.part .lbl{font-weight:700;min-height:38px;padding:5px 8px}
+.part .meta{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.part .meta label,.part .opt label{display:block;font-size:12.5px;font-weight:700;color:var(--ink2);margin-bottom:1px}
+.part .meta select,.part .meta input,.part .opt select,.part .opt input{min-height:36px;padding:4px 7px;font-size:14.5px}
+.part .opt{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
+.part .opt.two{grid-template-columns:1fr 1fr}
+.part .opt .wide{grid-column:1/-1}
+.part details.set{margin-top:4px}
+.part details.set > summary{cursor:pointer;font-size:13.5px;color:var(--ink2);font-weight:600;min-height:32px;padding:4px 0;list-style-position:inside;overflow-wrap:anywhere}
+.part details.set[open] > summary{color:var(--wool)}
+.part .tools{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;align-items:center}
+.lnk{background:none;border:0;padding:4px 2px;color:var(--wool);font-weight:700;text-decoration:underline;font-size:14.5px;min-height:32px}
+.x{border:0;background:transparent;font-size:20px;border-radius:8px;color:var(--ink2);width:36px;height:36px;margin-left:auto}
+.x:hover{background:var(--redBg);color:var(--red)}
+.fillBox{display:flex;gap:6px;align-items:end;margin-top:6px;flex-wrap:wrap;background:#f7f2ea;border-radius:8px;padding:6px}
+.fillBox input{width:72px;min-height:36px;padding:4px 6px}
+.fillBox label{font-size:12.5px;font-weight:700;display:block}
+.err{color:var(--red);font-weight:700;font-size:14px;margin-top:4px}
+.res{margin-top:4px;font-size:14px;line-height:1.3;text-align:center}
+.res b{font-family:Archivo,sans-serif;font-size:19px;font-stretch:95%;display:block}
+.res .fin{color:var(--ink2)}
+.res .off{color:var(--red);font-weight:700}
+.res.sh{text-align:left;font-size:13.5px}
+.res.sh b{font-size:17px}
+.res .bad{color:var(--red);font-weight:700}
+tr.k-f td.sz,tr.k-s td.sz{background:#f3efe8}
+.addRow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.legend{font-size:14.5px;color:var(--ink2);margin-top:8px}
+/* text */
+.tgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{border:1.5px solid var(--line2);background:#fff;border-radius:999px;padding:3px 10px;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;min-height:32px}
+.chip:hover{border-color:var(--wool)}
+pre.out{white-space:pre-wrap;word-wrap:break-word;background:#fff;border:1.5px solid var(--line2);border-radius:10px;padding:12px;margin:0;min-height:200px;font:15px/1.6 "Public Sans",system-ui,sans-serif}
+.warns{margin-top:8px;font-size:14.5px}
+.warns li{color:var(--red)}
+.share{margin-top:28px}
+#proSec{margin-top:36px;background:var(--wool);color:#fff;border-radius:16px;padding:24px}
+#proSec h2{color:#fff}
+#proSec .tiers{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:12px 0}
+#proSec .tier{background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.35);border-radius:12px;padding:14px}
+#proSec .price{font-family:Archivo,sans-serif;font-size:40px;font-weight:900;color:var(--yarn)}
+#proSec ul{padding-left:20px}
+#proSec .btn{background:var(--yarn);border-color:var(--yarn);color:var(--yarnInk);width:100%}
+#proSec .btn.ghost{background:transparent;color:#fff;border-color:#fff;width:auto}
+#proSec input{border-color:#c98a93}
+#proSec .cols{display:grid;grid-template-columns:1.1fr 1fr;gap:24px}
+#proSec .ok{color:#bff0cc;font-weight:700}
+#proSec .err{color:#ffd1cb}
+footer.site{margin:40px 0 30px;font-size:15px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;max-width:min(92vw,560px);z-index:20;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+@media (max-width:860px){
+  .tgrid,#proSec .cols,#proSec .tiers{grid-template-columns:1fr}
+  .gt .part{width:216px;min-width:216px;max-width:216px}
+  .part .meta,.part .opt{grid-template-columns:1fr 1fr}
+  .part .opt.three-m{grid-template-columns:1fr 1fr}
+}
+@media print{ .bar,#proSec,.share,footer.site,.addRow,.tools,.chips,#tplWrap,.pats,#exNote,.btn{display:none!important} body{background:#fff} .card{border:0} }
+</style>
+</head>
+<body>
+<header class="bar"><div class="wrap">
+  <a class="logo" href="./"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11" fill="#f0bf4c"/><path d="M5 9c5 2 11 2 16 0M3.5 14c6 2.5 13 2.5 19 0M5 19c5 2 11 2 16 0M9 3.5c-2 6-2 13 0 19M17 3.5c2 6 2 13 0 19" stroke="#7a2532" stroke-width="1.6" fill="none"/></svg>Knit Grade</a>
+  <span class="sp"></span><a class="pro" href="#proSec">Pro</a>
+</div></header>
+<main class="wrap">
+  <section class="hero">
+    <h1>Grade your knitting pattern into every size</h1>
+    <p class="lead">Your gauge and the finished measurements for each size go in. Out come stitch and row counts that fit your stitch repeat, the increase and decrease spacing for every size, and pattern text written <b>S (M, L, XL)</b> ready to paste. Free, no sign-up, and your patterns stay in this browser.</p>
+  </section>
+
+  <section class="card" aria-labelledby="h1s">
+    <div class="pats">
+      <div><label for="patSel">Pattern</label><select id="patSel"></select></div>
+      <div><label for="patName">Name</label><input type="text" id="patName" maxlength="80"></div>
+      <div class="row" style="flex:0 1 auto"><button class="btn ghost small" id="btnNew">New pattern</button><button class="btn ghost small" id="btnDup">Copy this one</button><button class="btn ghost small" id="btnDel">Delete</button></div>
+    </div>
+    <div id="exNote" hidden><span>This is an example pullover, filled in so you can see how it works. Change anything, or start your own.</span><button class="btn small" id="btnMine">Start my own pattern</button></div>
+
+    <div class="hrow" style="margin-top:18px"><span class="step">1</span><h2 id="h1s">Gauge</h2></div>
+    <div class="gauge">
+      <input type="text" inputmode="decimal" id="gSts" aria-label="Stitches"><span>stitches and</span>
+      <input type="text" inputmode="decimal" id="gRows" aria-label="Rows"><span>rows over</span>
+      <input type="text" inputmode="decimal" id="gLen" aria-label="Gauge width"><span class="unitLbl" id="uLbl">in</span>
+      <span class="seg" role="group" aria-label="Units"><button data-unit="in" aria-pressed="true">inches</button><button data-unit="cm" aria-pressed="false">cm</button></span>
+    </div>
+    <p class="help">Blocked gauge, in the stitch the piece is worked in. Switching units converts every measurement.</p>
+  </section>
+
+  <section class="card" aria-labelledby="h2s">
+    <div class="hrow"><span class="step">2</span><h2 id="h2s">Finished measurements per size</h2></div>
+    <p class="help">One row per measurement in the pattern. <b>Width</b> rows give stitches, <b>Length</b> rows give rows. Each count is rounded to your repeat (for 2×2 rib flat: a multiple of 4, plus 2), and the finished size it really gives is shown under it, in red when it lands more than <input type="text" inputmode="decimal" id="tol" style="width:64px;min-height:34px;padding:2px 6px;display:inline-block;text-align:center"> <span id="tolU">in</span> off. Paste a row of numbers from your spreadsheet into the first size and it fills across.</p>
+    <div class="tw"><table class="gt" id="gt"></table></div>
+    <div class="addRow">
+      <button class="btn small" data-add="w">+ Width (stitches)</button>
+      <button class="btn small" data-add="l">+ Length (rows)</button>
+      <button class="btn ghost small" data-add="s">+ Shaping</button>
+      <button class="btn ghost small" data-add="f">+ Formula</button>
+      <button class="btn ghost small" data-add="m">+ Measurement only</button>
+      <button class="btn ghost small" id="btnCsv">Download as CSV</button>
+    </div>
+    <p class="legend"><b>Shaping</b> spreads the increases or decreases between two stitch counts over a row count, size by size: "every 8 rows 5 times, then every 10 rows 3 times". <b>Formula</b> works from other rows' counts by their short name, like <code>(body - neck) / 2</code>.</p>
+  </section>
+
+  <section class="card" aria-labelledby="h3s">
+    <div class="hrow"><span class="step">3</span><h2 id="h3s">Pattern text, every size in brackets</h2></div>
+    <div class="tgrid">
+      <div id="tplWrap">
+        <label for="tpl">Your wording. Put a short name in curly brackets where a number goes.</label>
+        <div class="chips" id="chips" aria-label="Insert a number"></div>
+        <textarea id="tpl" spellcheck="false"></textarea>
+        <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-weight:600"><input type="checkbox" id="once" style="width:20px;height:20px"> Write a number once when every size has the same</label>
+      </div>
+      <div>
+        <div class="row" style="justify-content:space-between;margin-bottom:6px"><b>Ready to paste</b><span class="row"><button class="btn small" id="btnCopy">Copy pattern text</button><button class="btn ghost small" id="btnPrint">Print</button></span></div>
+        <pre class="out" id="out" aria-live="polite"></pre>
+        <ul class="warns" id="warns"></ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="card share" id="shareSec" aria-labelledby="hShare">
+    <h2 id="hShare">Know a designer still grading in a spreadsheet?</h2>
+    <p>Send them Knit Grade. It's free for up to 5 sizes, and their patterns stay on their own device too.</p>
+    <button class="btn ghost small" id="btnShare">Copy a link to send them</button>
+  </section>
+
+  <section id="proSec" aria-labelledby="hPro">
+    <div class="cols">
+      <div>
+        <h2 id="hPro">Pro: your full size range</h2>
+        <ul>
+          <li>Every size you publish, up to <span id="maxS">20</span>. Free covers <span id="freeS">5</span>.</li>
+          <li>As many patterns as you like, each saved on this device. Free keeps one of your own.</li>
+          <li>"Copy this one" to start the next design from the last one's rows and wording.</li>
+        </ul>
+        <div id="proState"></div>
+      </div>
+      <div id="proBuy">
+        <div class="tiers">
+          <div class="tier"><div><span class="price" id="pLife">$39</span> once</div><p>Pay one time, keep it.</p><a class="btn" id="buyLife" href="#" target="_top">Get Pro for $39</a></div>
+          <div class="tier"><div><span class="price" id="pMonth">$5</span> a month</div><p>Cancel any time.</p><a class="btn" id="buyMonth" href="#" target="_top">Get Pro monthly</a></div>
+        </div>
+        <p style="margin-top:4px">Secure checkout by Whop, a payment company. Card, Apple Pay or PayPal, with a receipt for your books.</p>
+        <label for="proKey"><b>Already bought? Enter the email you paid with, or a gift code.</b></label>
+        <div class="row" style="margin-top:6px"><input type="email" id="proKey" placeholder="you@example.com or gift code" style="flex:1 1 220px"><button class="btn ghost" id="btnUnlock">Unlock Pro</button></div>
+        <p id="proMsg" aria-live="polite"></p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="site">
+    <p><b>Your patterns stay in this browser.</b> Nothing you type is uploaded; it's saved on this device so it's here next time. Use "Download as CSV" to keep a copy.</p>
+    <p>Knit Grade is made by Sam's Bench · <a href="https://samsbench.com/">samsbench.com</a></p>
+    <p class="sb-contact" style="margin:10px 0 0;font-size:14px">Questions or refunds: <a href="mailto:sam@samsbench.com">sam@samsbench.com</a> · <a href="https://samsbench.com/privacy/">Privacy</a> · <a href="https://samsbench.com/terms/">Terms</a> · <a href="https://samsbench.com/refund/">Refunds (30 days)</a></p>
+  </footer>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/*CORE-START*/
+var KG = (function(){
+  'use strict';
+
+  /* ---------- numbers ---------- */
+  // "34", "34.5", "34,5" (comma decimal), " 34 " -> 34; "" / junk -> null. Fractions "34 1/2" and "1/2" too (US designers write them).
+  function num(s){
+    if(typeof s === 'number') return isFinite(s) ? s : null;
+    s = String(s == null ? '' : s).trim().replace(/[″"]|in$|cm$/gi, '').trim();
+    if(!s) return null;
+    var m = /^(-?\d+)\s+(\d+)\/(\d+)$/.exec(s);
+    if(m){ var d = +m[3]; if(!d) return null; var w = +m[1]; return w < 0 ? w - (+m[2]) / d : w + (+m[2]) / d; }
+    m = /^(-?\d+)\/(\d+)$/.exec(s);
+    if(m){ return +m[2] ? +m[1] / +m[2] : null; }
+    s = s.replace(',', '.');
+    if(!/^-?(\d+\.?\d*|\.\d+)$/.test(s)) return null;
+    var v = parseFloat(s); return isFinite(v) ? v : null;
+  }
+  // a finished measurement, rounded for printing: inches to the nearest 1/4, cm to the nearest 0.5
+  function fmtLen(v, unit){
+    if(v == null || !isFinite(v)) return '';
+    var step = unit === 'cm' ? 0.5 : 0.25, r = Math.round(v / step) * step;
+    var s = (Math.round(r * 100) / 100).toString();
+    return s;
+  }
+  function fmtNum(v){
+    if(v == null || !isFinite(v)) return '';
+    return String(Math.round(v * 100) / 100);
+  }
+
+  /* ---------- counts ---------- */
+  // Stitches (or rows) for a target measurement: the count is plus + mult*k for a whole k >= 0.
+  // mode: 'near' | 'up' | 'down'. perUnit: stitches (or rows) per inch / per cm.
+  function countFor(value, perUnit, mult, plus, mode){
+    if(value == null || !(perUnit > 0)) return null;
+    return snap(value * perUnit, mult, plus, mode);
+  }
+  function snap(raw, mult, plus, mode){
+    if(raw == null || !isFinite(raw)) return null;
+    mult = Math.max(1, Math.round(mult || 1)); plus = Math.round(plus || 0);
+    var k = (raw - plus) / mult, eps = 1e-9;
+    if(mode === 'up') k = Math.ceil(k - eps);
+    else if(mode === 'down') k = Math.floor(k + eps);
+    else k = Math.floor(k + 0.5 + eps);   // nearest; halves go up
+    var c = plus + mult * k;
+    if(c < 0){ c = plus + mult * Math.ceil((0 - plus) / mult - eps); if(c < 0) c = 0; }
+    return c;
+  }
+
+  /* ---------- shaping ---------- */
+  // Spread `events` shaping rows over `rows` rows, shaping only on rows that are a multiple of `step` (2 = right-side rows only).
+  // Returns {events, a, na, b, nb, rest} meaning: every a rows na times, then every b rows nb times, then rest rows plain.
+  // a < b, a and b differ by `step`. order 'short' puts the a's first (faster shaping first), 'long' puts the b's first.
+  function shaping(events, rows, step){
+    step = Math.max(1, Math.round(step || 1));
+    if(!(events >= 0) || !(rows >= 0)) return {error: 'missing'};
+    events = Math.round(events); rows = Math.round(rows);
+    if(events === 0) return {events: 0, a: null, na: 0, b: null, nb: 0, rest: rows};
+    var units = Math.floor(rows / step);
+    if(units < events) return {error: 'short', need: events * step, have: rows, events: events};
+    var q = Math.floor(units / events), r = units - q * events;
+    var res = {events: events, a: q * step, na: events - r, b: r ? (q + 1) * step : null, nb: r, rest: rows - units * step};
+    if(res.na === 0){ res.a = res.b; res.na = res.nb; res.b = null; res.nb = 0; }
+    return res;
+  }
+  // put long intervals first if asked: swaps the two groups (rest stays at the end)
+  function ordered(sh, order){
+    if(!sh || sh.error || order !== 'long' || !sh.nb) return sh;
+    return {events: sh.events, a: sh.b, na: sh.nb, b: sh.a, nb: sh.na, rest: sh.rest};
+  }
+
+  /* ---------- formulas ---------- */
+  // Tiny expression language over other rows' counts: numbers, names, + - * / ( ), round() floor() ceil() min() max() abs().
+  var FUNCS = {round: function(x){ return Math.round(x); }, floor: Math.floor, ceil: Math.ceil, abs: Math.abs,
+               min: function(){ return Math.min.apply(null, arguments); }, max: function(){ return Math.max.apply(null, arguments); }};
+  function tokenize(src){
+    var t = [], i = 0, s = String(src || '');
+    while(i < s.length){
+      var c = s[i];
+      if(/\s/.test(c)){ i++; continue; }
+      var m = /^(\d+\.?\d*|\.\d+)/.exec(s.slice(i));
+      if(m){ t.push({t: 'n', v: parseFloat(m[1])}); i += m[1].length; continue; }
+      m = /^([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z]+)?)/.exec(s.slice(i));
+      if(m){ t.push({t: 'id', v: m[1]}); i += m[1].length; continue; }
+      if('+-*/(),×x÷'.indexOf(c) >= 0){ t.push({t: 'op', v: c === '×' ? '*' : c === '÷' ? '/' : c}); i++; continue; }
+      throw new Error('Can\'t read "' + c + '"');
+    }
+    return t;
+  }
+  // parse to a tree once; names() lists the rows it uses
+  function parse(src){
+    var t = tokenize(src), p = 0;
+    function peek(){ return t[p]; }
+    function eat(v){ if(t[p] && t[p].t === 'op' && t[p].v === v){ p++; return true; } return false; }
+    function expr(){ var n = term(); for(;;){ if(eat('+')) n = ['+', n, term()]; else if(eat('-')) n = ['-', n, term()]; else return n; } }
+    function term(){ var n = unary(); for(;;){ if(eat('*')) n = ['*', n, unary()]; else if(eat('/')) n = ['/', n, unary()]; else return n; } }
+    function unary(){ if(eat('-')) return ['neg', unary()]; if(eat('+')) return unary(); return atom(); }
+    function atom(){
+      var k = peek(); if(!k) throw new Error('The formula ends too soon');
+      if(k.t === 'n'){ p++; return ['n', k.v]; }
+      if(k.t === 'id'){
+        p++;
+        if(eat('(')){
+          var f = k.v.toLowerCase(); if(!FUNCS[f]) throw new Error('Unknown function ' + k.v + '()');
+          var args = [expr()]; while(eat(',')) args.push(expr());
+          if(!eat(')')) throw new Error('Missing )');
+          return ['f', f, args];
+        }
+        return ['id', k.v];
+      }
+      if(eat('(')){ var n = expr(); if(!eat(')')) throw new Error('Missing )'); return n; }
+      throw new Error('Unexpected "' + k.v + '"');
+    }
+    if(!t.length) throw new Error('Empty formula');
+    var tree = expr(); if(p < t.length) throw new Error('Unexpected "' + t[p].v + '"');
+    return tree;
+  }
+  function names(tree, out){
+    out = out || [];
+    if(tree[0] === 'id'){ if(out.indexOf(tree[1]) < 0) out.push(tree[1]); }
+    else if(tree[0] === 'f') tree[2].forEach(function(a){ names(a, out); });
+    else if(tree[0] !== 'n') for(var i = 1; i < tree.length; i++) names(tree[i], out);
+    return out;
+  }
+  function evalTree(tree, get){
+    switch(tree[0]){
+      case 'n': return tree[1];
+      case 'id': return get(tree[1]);
+      case 'neg': var v = evalTree(tree[1], get); return v == null ? null : -v;
+      case 'f': var a = tree[2].map(function(x){ return evalTree(x, get); }); if(a.some(function(x){ return x == null; })) return null; return FUNCS[tree[1]].apply(null, a);
+      default:
+        var l = evalTree(tree[1], get), r = evalTree(tree[2], get);
+        if(l == null || r == null) return null;
+        if(tree[0] === '+') return l + r; if(tree[0] === '-') return l - r; if(tree[0] === '*') return l * r;
+        if(tree[0] === '/') return r === 0 ? null : l / r;
+    }
+    return null;
+  }
+
+  /* ---------- the whole grade ---------- */
+  // P = {unit:'in'|'cm', gSts, gRows, gLen (4 or 10 usually), sizes:[names], tol, rows:[row]}
+  // row = {key, label, kind:'w'|'l'|'f'|'s'|'m', vals:[strings per size], mult, plus, mode, expr, from, to, over, per, step, order}
+  //   w: width -> stitches; l: length -> rows; f: formula over other counts; s: shaping between two stitch counts over a row count;
+  //   m: a plain measurement (finished size you only print, e.g. bust), no count.
+  // Returns {sizes, rows:{key:{kind, cells:[...]}}, order:[keys], errors:[{key,msg}]}
+  var KEY_RE = /^[a-z][a-z0-9_]{0,23}$/;
+  function grade(P){
+    var n = P.sizes.length, out = {}, errors = [], unit = P.unit === 'cm' ? 'cm' : 'in';
+    var gLen = num(P.gLen) || (unit === 'cm' ? 10 : 4);
+    var sPer = (num(P.gSts) || 0) / gLen, rPer = (num(P.gRows) || 0) / gLen;
+    var tol = num(P.tol); if(tol == null) tol = unit === 'cm' ? 1 : 0.5;
+    var byKey = {}, seen = {};
+    P.rows.forEach(function(r){
+      if(!KEY_RE.test(r.key || '')){ errors.push({key: r.key, msg: 'Short name must start with a letter: a–z, 0–9, _'}); return; }
+      if(byKey[r.key]){ errors.push({key: r.key, msg: 'Two rows are both called "' + r.key + '"'}); return; }
+      byKey[r.key] = r;
+    });
+    var state = {}, CYC = {};   // state: key -> 'doing' | 'done'; CYC: rows caught in a loop
+    function blank(){ var c = []; for(var j = 0; j < n; j++) c.push(null); return c; }
+    function cellsOf(key){
+      var r = byKey[key];
+      if(!r) return null;
+      if(state[key] === 'done') return out[key];
+      if(state[key] === 'doing'){ CYC[key] = 1; return {kind: r.kind, cells: blank(), loop: true}; }
+      state[key] = 'doing';
+      var res = {kind: r.kind, cells: []}, i, loop = false;
+      function need(k){ var d = cellsOf(k); if(d && (d.loop || d.loopErr)) loop = true; }
+      if(r.kind === 'w' || r.kind === 'l'){
+        var per = r.kind === 'w' ? sPer : rPer;
+        if(!(per > 0)) res.err = r.kind === 'w' ? 'Enter your stitch gauge' : 'Enter your row gauge';
+        for(i = 0; i < n; i++){
+          var v = num(r.vals && r.vals[i]);
+          if(v == null || !(per > 0)){ res.cells.push(null); continue; }
+          var c = countFor(v, per, r.mult, r.plus, r.mode), act = c / per, d = act - v;
+          res.cells.push({count: c, target: v, actual: act, diff: d, off: Math.abs(d) > tol + 1e-9, raw: v * per});
+        }
+      } else if(r.kind === 'm'){
+        for(i = 0; i < n; i++){ var mv = num(r.vals && r.vals[i]); res.cells.push(mv == null ? null : {target: mv, actual: mv}); }
+      } else if(r.kind === 'f'){
+        var tree = null;
+        try{ tree = parse(r.expr); }catch(e){ res.err = e.message; }
+        if(tree){
+          var used = names(tree), bad = used.filter(function(k){ return !byKey[k.split('.')[0]]; });
+          if(bad.length) res.err = 'No row called ' + bad.map(function(b){ return '"' + b.split('.')[0] + '"'; }).join(', ');
+          else {
+            used.forEach(function(k){ need(k.split('.')[0]); });
+            if(!loop) for(i = 0; i < n; i++){
+              var val = evalTree(tree, function(name){ return pick(out[name.split('.')[0]], i, name.split('.')[1]); });
+              if(val == null || !isFinite(val)){ res.cells.push(null); continue; }
+              res.cells.push({count: snap(val, r.mult, r.plus, r.mode || 'near'), raw: val});
+            }
+          }
+        }
+      } else if(r.kind === 's'){
+        var miss = ['from', 'to', 'over'].filter(function(k){ return !byKey[r[k]]; });
+        if(miss.length) res.err = miss.length === 1 && miss[0] === 'over' ? 'Pick the row count to shape over' : 'Pick the two stitch counts to shape between';
+        else {
+          need(r.from); need(r.to); need(r.over);
+          var perRow = Math.max(1, Math.round(num(r.per) || 2)), step = Math.max(1, Math.round(num(r.step) || 2));
+          if(!loop) for(i = 0; i < n; i++){
+            var f = pick(out[r.from], i), t = pick(out[r.to], i), o = pick(out[r.over], i);
+            if(f == null || t == null || o == null){ res.cells.push(null); continue; }
+            var diff = Math.abs(t - f), ev = Math.floor(diff / perRow), left = diff - ev * perRow;
+            var tl = num(r.tail), tail = tl > 0 && rPer > 0 ? Math.round(tl * rPer / step) * step : 0;   // plain rows kept at the end
+            var sh = ordered(shaping(ev, Math.max(0, o - tail), step), r.order);
+            if(!sh.error) sh.rest += tail; else sh.tail = tail;
+            sh.left = left; sh.dir = t >= f ? 'inc' : 'dec'; sh.diff = diff; sh.rows = o; sh.tailRows = tail;
+            res.cells.push(sh);
+          }
+        }
+      } else res.err = 'Unknown row type';
+      if(loop || CYC[key]){ res.cells = blank(); res.err = 'This row uses itself, through other rows. Change one of the formulas.'; res.loopErr = true; }
+      while(res.cells.length < n) res.cells.push(null);
+      state[key] = 'done'; out[key] = res; return res;
+    }
+    Object.keys(byKey).forEach(cellsOf);
+    Object.keys(byKey).forEach(function(k){ if(out[k] && out[k].err) errors.push({key: k, msg: out[k].err}); });
+    return {sizes: P.sizes.slice(), unit: unit, rows: out, errors: errors, sPer: sPer, rPer: rPer, tol: tol};
+  }
+  // one number out of a computed row for size i. sub: count (default) | target | actual | times | a | na | b | nb | rest | left
+  function pick(row, i, sub){
+    if(!row || !row.cells) return null;
+    var c = row.cells[i]; if(!c || c.error) return null;
+    if(row.kind === 's'){
+      var k = sub || 'times';
+      if(k === 'times' || k === 'events') return c.events;
+      return c.hasOwnProperty(k) ? c[k] : null;
+    }
+    if(row.kind === 'm') return sub === 'count' ? null : c.target;
+    if(!sub || sub === 'count' || sub === 'sts' || sub === 'rows') return c.count;
+    if(sub === 'target') return c.target != null ? c.target : null;
+    if(sub === 'actual' || sub === 'size') return c.actual != null ? c.actual : null;
+    return null;
+  }
+
+  /* ---------- pattern text ---------- */
+  // "Cast on {hem} sts." -> "Cast on 88 (96, 104) sts." opts: {once: true} writes a value once when every size has it.
+  // {sizes} -> "XS (S, M)". {key.size} -> finished measurement (rounded). Values that don't apply print as "–".
+  function bracket(vals, opts){
+    if(!vals.length) return '';
+    if(opts && opts.once !== false && vals.every(function(v){ return v === vals[0]; })) return vals[0];
+    return vals.length === 1 ? vals[0] : vals[0] + ' (' + vals.slice(1).join(', ') + ')';
+  }
+  function fill(tpl, G, opts){
+    opts = opts || {};
+    var unknown = [];
+    var text = String(tpl || '').replace(/\{([A-Za-z_][A-Za-z0-9_]*)(?:\.([A-Za-z]+))?\}/g, function(all, key, sub){
+      if(key === 'sizes' && !sub) return bracket(G.sizes.map(function(s){ return s || '?'; }), {once: false});
+      var row = G.rows[key];
+      if(!row){ unknown.push(all); return all; }
+      var vals = G.sizes.map(function(s, i){
+        var v = pick(row, i, sub);
+        if(v == null) return '–';
+        var lenLike = sub === 'size' || sub === 'actual' || sub === 'target' || row.kind === 'm';
+        return lenLike ? fmtLen(v, G.unit) : fmtNum(v);
+      });
+      return bracket(vals, opts);
+    });
+    return {text: text, unknown: unknown};
+  }
+
+  /* ---------- CSV ---------- */
+  function csvCell(v){ v = v == null ? '' : String(v); return /[",\n\r]/.test(v) || /^[=+\-@]/.test(v) ? '"' + (/^[=+\-@]/.test(v) ? "'" : '') + v.replace(/"/g, '""') + '"' : v; }
+  function toCsv(P, G){
+    var head = ['Row', 'Short name', 'What'].concat(P.sizes.map(function(s, i){ return s || ('Size ' + (i + 1)); }));
+    var lines = [head];
+    P.rows.forEach(function(r){
+      var row = G.rows[r.key]; if(!row) return;
+      var what = {w: 'stitches', l: 'rows', f: 'formula', s: 'shaping', m: 'measurement (' + G.unit + ')'}[r.kind] || '';
+      if(r.kind === 's'){
+        lines.push([r.label, r.key, 'shaping rows (times)'].concat(P.sizes.map(function(_, i){ return pick(row, i, 'times'); })));
+        lines.push([r.label, r.key, 'every N rows'].concat(P.sizes.map(function(_, i){ var c = row.cells[i]; return c && !c.error ? (c.a == null ? '' : c.a) : ''; })));
+        lines.push([r.label, r.key, 'times'].concat(P.sizes.map(function(_, i){ var c = row.cells[i]; return c && !c.error ? c.na : ''; })));
+        lines.push([r.label, r.key, 'then every N rows'].concat(P.sizes.map(function(_, i){ var c = row.cells[i]; return c && !c.error ? (c.b == null ? '' : c.b) : ''; })));
+        lines.push([r.label, r.key, 'times'].concat(P.sizes.map(function(_, i){ var c = row.cells[i]; return c && !c.error ? c.nb : ''; })));
+        lines.push([r.label, r.key, 'plain rows after'].concat(P.sizes.map(function(_, i){ var c = row.cells[i]; return c && !c.error ? c.rest : ''; })));
+        return;
+      }
+      if(r.kind === 'w' || r.kind === 'l'){
+        lines.push([r.label, r.key, 'target (' + G.unit + ')'].concat(P.sizes.map(function(_, i){ return pick(row, i, 'target'); })));
+      }
+      lines.push([r.label, r.key, what].concat(P.sizes.map(function(_, i){ var v = pick(row, i, r.kind === 'm' ? 'target' : 'count'); return v == null ? '' : fmtNum(v); })));
+      if(r.kind === 'w' || r.kind === 'l'){
+        lines.push([r.label, r.key, 'finished (' + G.unit + ')'].concat(P.sizes.map(function(_, i){ var v = pick(row, i, 'actual'); return v == null ? '' : fmtNum(v); })));
+      }
+    });
+    return lines.map(function(l){ return l.map(csvCell).join(','); }).join('\r\n');
+  }
+
+  /* ---------- paste from a spreadsheet ---------- */
+  // "34\t38\t42" or "34, 38, 42" or one per line -> ["34","38","42"]
+  function splitPaste(s){
+    s = String(s || '').replace(/\r/g, '').trim();
+    if(!s) return [];
+    var parts = /\t/.test(s) ? s.split(/[\t\n]+/) : /\n/.test(s) ? s.split(/\n+/) : /;/.test(s) ? s.split(/\s*;\s*/) : /,\s/.test(s) || (/,/.test(s) && !/^\d+,\d+$/.test(s)) ? s.split(/\s*,\s*/) : s.split(/\s+/);
+    return parts.map(function(x){ return x.trim(); });
+  }
+  // grade rule: first value + step per size -> list of strings
+  function fillAcross(start, step, n){
+    var a = num(start), b = num(step), out = [];
+    if(a == null || b == null) return null;
+    for(var i = 0; i < n; i++) out.push(fmtNum(a + b * i));
+    return out;
+  }
+
+  return {num: num, fmtLen: fmtLen, fmtNum: fmtNum, countFor: countFor, snap: snap, shaping: shaping, ordered: ordered,
+          parse: parse, names: names, evalTree: evalTree, grade: grade, pick: pick, bracket: bracket, fill: fill,
+          toCsv: toCsv, csvCell: csvCell, splitPaste: splitPaste, fillAcross: fillAcross, KEY_RE: KEY_RE};
+})();
+if(typeof module !== 'undefined') module.exports = KG;
+/*CORE-END*/
+</script>
+<script>
+(function(){
+'use strict';
+var $ = function(id){ return document.getElementById(id); };
+var SITE = 'https://samsbench.com/knit-grade/';
+var APP_KEY = 'knit-grade';
+var VERIFY_URL = 'https://app-bizz-api.whop.site/api/verify';
+var BUY = {   // whop.json; prices are the suggested ones until the user decides (STATUS 待你审)
+  life:  {home: 'https://whop.com/checkout/ch_WBSS4nZfpfkrCj3/', plan: 'https://whop.com/checkout/plan_CHEgkIrROBWju', price: '$39', label: 'Get Pro for $39'},
+  month: {home: 'https://whop.com/checkout/ch_8A8uABhzTHBYbNa/', plan: 'https://whop.com/checkout/plan_ojBLD96tdeKiq', price: '$5', label: 'Get Pro monthly'}
+};
+var GIFT_OK = {};
+function giftAsk(h){ return fetch(VERIFY_URL, {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({app:APP_KEY, gift:h})}).then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); }).then(function(j){ if(!j || !j.ok) throw new Error('bad reply'); GIFT_OK[h] = !!j.valid; return GIFT_OK[h]; }); }
+var KEY = 'kg.v1', PROKEY = 'kg.pro', FREE_S = 5, MAX_S = 20, MAX_ROWS = 60, FREE_PATS = 1, MAX_PATS = 200;
+
+/* ---------- measurement (GoatCounter); the ?via code follows the visitor down the funnel (Rate Raise pattern) ---------- */
+var GC_CODE = 'knitgrade';
+/* Letters: each recipient has a code (kga- audience / kgc- control + 4, kgb + 4 digits bulk) and a pass-on code (code + "-s").
+   Landing events keep the full code; funnel copies use the group (.kga / .kgc / .kgb, .kgshare / .kgbshare for pass-on visits).
+   A browser that came in on its own code and then opens its own -s link is the recipient: no via-...-s. */
+var OWN_RE = /^(kg[ac](?=-)|kgb(?=\d))(?:-[a-z0-9]{4}|\d{4})(-s)?$/, VIA_EV = '', UNSHARE = '';
+function viaGroup(v){ var m = OWN_RE.exec(v); return m ? (m[2] ? (m[1] === 'kgb' ? 'kgbshare' : 'kgshare') : m[1]) : v; }
+function seenVias(){ try{ var a = JSON.parse(localStorage.getItem('kg.vias') || '[]'); return Array.isArray(a) ? a : []; }catch(e){ return []; } }
+var SRC = (function(){
+  var q, v = '';
+  try{ q = new URLSearchParams(location.search); v = (q.get('via') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20); }catch(e){}
+  VIA_EV = v;
+  try{
+    var m = OWN_RE.exec(v), seen = seenVias();
+    var shared = []; try{ shared = JSON.parse(localStorage.getItem('kg.shared') || '[]'); if(!Array.isArray(shared)) shared = []; }catch(e){ shared = []; }
+    if(m && !m[2] && seen.indexOf(v) < 0){
+      seen.push(v); localStorage.setItem('kg.vias', JSON.stringify(seen.slice(-20)));
+      if(shared.indexOf(v) >= 0) UNSHARE = v;   // this browser fired via-<v>-s earlier, so it was the recipient: ledger subtracts unshare-<v>
+    }
+    if(m && m[2] && seen.indexOf(v.slice(0, -2)) < 0 && shared.indexOf(v.slice(0, -2)) < 0){ shared.push(v.slice(0, -2)); localStorage.setItem('kg.shared', JSON.stringify(shared.slice(-20))); }
+    if(m && m[2] && seen.indexOf(v.slice(0, -2)) >= 0){ VIA_EV = ''; v = v.slice(0, -2); }   // own pass-on link: still their own visit
+  }catch(e){}
+  try{
+    if(!v && q && q.get('a')) v = 'aff';
+    if(v){ sessionStorage.setItem('kg.src', v); return viaGroup(v); }
+    return viaGroup(sessionStorage.getItem('kg.src') || '');
+  }catch(e){ return viaGroup(v); }
+})();
+function shareLink(){
+  var seen = seenVias(), own = seen.length ? String(seen[seen.length - 1]) : '';
+  return SITE + '?via=' + (/^(kg[ac]-[a-z0-9]{4}|kgb\d{4})$/.test(own) ? own + '-s' : 'share');
+}
+var FUNNEL_EV = {'tool-start':1, 'grade-made':1, 'shaping-used':1, 'text-copy':1, 'csv':1, 'pro-view':1, 'pro-limit':1, 'buy-click':1, 'pro-unlocked':1, 'pro-gift':1, 'share-copy':1};
+var ALL_EV = ['tool-start','grade-made','shaping-used','formula-used','text-copy','text-copy-ex','text-print','csv','tpl-edit','paste-used','fill-across',
+              'example-clear','unit-cm','pattern-2','pro-view','pro-limit','limit-sizes','limit-patterns','buy-click','buy-life','buy-month',
+              'bought-return','pro-unlocked','pro-notfound','pro-gift','pro-ended','share-copy'];
+var ONCE = {}, QUEUE = [], SENDING = false, GC_READY = 0, HUSH = false;
+var SELFTEST = SRC.indexOf('selftest') === 0;   // self-tests send only "<event>.selftest*", never the real counts
+function track(name){
+  try{
+    if(SELFTEST){ if(name.indexOf('via-') !== 0) name = name + '.' + SRC; QUEUE.push(name); drain(); return; }
+    if(SRC && FUNNEL_EV[name]) QUEUE.push(name + '.' + SRC);
+    QUEUE.push(name); drain();
+  }catch(e){}
+}
+/* One hit every 700 ms; the first waits 1.5 s after count.js is ready (GoatCounter drops more than ~4/s per visitor). */
+function drain(){
+  if(SENDING || !QUEUE.length) return;
+  if(!(window.goatcounter && window.goatcounter.count)){ SENDING = true; setTimeout(function(){ SENDING = false; drain(); }, 400); return; }
+  if(!GC_READY){ GC_READY = Date.now(); }
+  if(Date.now() - GC_READY < 1500){ SENDING = true; setTimeout(function(){ SENDING = false; drain(); }, 1500 - (Date.now() - GC_READY)); return; }
+  var n = QUEUE.shift(); SENDING = true;
+  try{ window.goatcounter.count({path: n, title: n, event: true}); }catch(e){}
+  setTimeout(function(){ SENDING = false; drain(); }, 700);
+}
+function trackOnce(name){ if(HUSH || ONCE[name]) return; ONCE[name] = 1; track(name); }
+
+/* ---------- state ---------- */
+function lsGet(k, d){ try{ var t = localStorage.getItem(k); return t ? JSON.parse(t) : d; }catch(e){ return d; } }
+function lsSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } }
+var seq = 1;
+function uid(){ return 'r' + Date.now().toString(36) + (seq++).toString(36); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+var KINDS = {w: 'Width → stitches', l: 'Length → rows', s: 'Shaping', f: 'Formula', m: 'Measurement only'};
+function newRow(kind, n, P){
+  var r = {id: uid(), kind: kind, label: '', key: '', vals: [], mult: '1', plus: '0', mode: 'near', expr: '', from: '', to: '', over: '', per: '2', step: '2', order: 'short', tail: ''};
+  for(var i = 0; i < n; i++) r.vals.push('');
+  if(kind === 'l') r.mult = '2';
+  if(kind === 's'){ r.per = '2'; r.step = '2'; }
+  r.key = freeKey(P, {w: 'width', l: 'length', s: 'shaping', f: 'calc', m: 'size'}[kind]);
+  return r;
+}
+function freeKey(P, base){ var have = {}; (P ? P.rows : []).forEach(function(r){ have[r.key] = 1; }); if(!have[base]) return base; for(var i = 2; ; i++) if(!have[base + i]) return base + i; }
+var DEF_TPL = 'Sizes: {sizes}\nFinished chest: {bust} in\n\nBACK\nCast on {body} sts. Work in 2x2 rib for {rib} rows.\nWork even until piece measures {len.target} in from cast-on edge, about {len} rows. Place a marker each side for underarm.\nContinue until armhole measures {arm_depth.target} in. Bind off {shoulder} sts at the beginning of the next 2 rows. Bind off the remaining {neck} sts for the back neck.\n\nSLEEVES\nCast on {cuff} sts. Work in 2x2 rib for {rib} rows.\nIncrease 1 st at each end of every {sleeve_inc.a} rows {sleeve_inc.na} times, then every {sleeve_inc.b} rows {sleeve_inc.nb} times. {upper_arm} sts.\nWork even for {sleeve_inc.rest} rows, until sleeve measures {sleeve_len.target} in above the rib. Bind off.';
+function example(){
+  var sizes = ['1', '2', '3', '4', '5'];
+  var P = {id: 'ex', name: 'Example: drop-shoulder pullover', ex: true, unit: 'in', gSts: '18', gRows: '24', gLen: '4', tol: '0.5', sizes: sizes, rows: [], tpl: DEF_TPL, once: true};
+  function add(kind, key, label, vals, extra){ var r = newRow(kind, sizes.length, P); r.key = key; r.label = label; if(vals) r.vals = vals.slice(); for(var k in extra) r[k] = extra[k]; P.rows.push(r); }
+  add('m', 'bust', 'Finished chest', ['36', '40', '44', '48', '52']);
+  add('w', 'body', 'Back width (half the chest)', ['18', '20', '22', '24', '26'], {mult: '4', plus: '2'});
+  add('l', 'rib', 'Ribbing depth', ['2', '2', '2', '2.5', '2.5'], {mult: '2'});
+  add('l', 'len', 'Hem to underarm', ['14', '14.5', '15', '15.5', '16'], {mult: '2'});
+  add('l', 'arm_depth', 'Armhole depth', ['7.5', '8', '8.5', '9', '9.5'], {mult: '2'});
+  add('w', 'neck', 'Back neck width', ['7', '7', '7.5', '7.5', '8'], {mult: '2'});
+  add('f', 'shoulder', 'Each shoulder', null, {expr: '(body - neck) / 2', mode: 'down'});
+  add('w', 'cuff', 'Cuff width', ['8', '8.5', '9', '9.5', '10'], {mult: '4', plus: '2'});
+  add('w', 'upper_arm', 'Upper arm width', ['13', '14', '15', '16.5', '18'], {mult: '2'});
+  add('l', 'sleeve_len', 'Sleeve length above the rib', ['15', '15', '15.5', '15.5', '16'], {mult: '2'});
+  add('s', 'sleeve_inc', 'Sleeve increases', null, {from: 'cuff', to: 'upper_arm', over: 'sleeve_len', per: '2', step: '2', order: 'long', tail: '1.5'});
+  return P;
+}
+function blankPattern(){
+  var sizes = ['XS', 'S', 'M', 'L', 'XL'];
+  var P = {id: uid(), name: 'My pattern', ex: false, unit: S && S.pats[S.cur] ? S.pats[S.cur].unit : 'in', gSts: '', gRows: '', gLen: '', tol: '', sizes: sizes, rows: [], tpl: '', once: true};
+  P.gLen = P.unit === 'cm' ? '10' : '4'; P.tol = P.unit === 'cm' ? '1' : '0.5';
+  var r = newRow('m', 5, P); r.key = 'chest'; r.label = 'Finished chest'; P.rows.push(r);
+  r = newRow('w', 5, P); r.key = 'cast_on'; r.label = 'Cast-on width'; P.rows.push(r);
+  r = newRow('l', 5, P); r.key = 'length'; r.label = 'Length to underarm'; P.rows.push(r);
+  P.tpl = 'Sizes: {sizes}\nFinished chest: {chest} ' + P.unit + '\n\nCast on {cast_on} sts.\nWork until piece measures {length.target} ' + P.unit + ', about {length} rows.';
+  return P;
+}
+function validPattern(P){
+  if(!P || typeof P !== 'object' || !Array.isArray(P.sizes) || !Array.isArray(P.rows)) return false;
+  ['name','gSts','gRows','gLen','tol','tpl'].forEach(function(k){ P[k] = String(P[k] == null ? '' : P[k]).slice(0, k === 'tpl' ? 20000 : 80); });
+  if(P.unit !== 'cm') P.unit = 'in';
+  P.sizes = P.sizes.slice(0, MAX_S).map(function(s){ return String(s == null ? '' : s).slice(0, 16); });
+  if(!P.sizes.length) P.sizes = ['S'];
+  P.once = P.once !== false; P.ex = !!P.ex;
+  P.rows = P.rows.filter(function(r){ return r && KINDS[r.kind]; }).slice(0, MAX_ROWS);
+  P.rows.forEach(function(r){
+    if(typeof r.id !== 'string' || !/^[A-Za-z0-9]{1,24}$/.test(r.id)) r.id = uid();
+    ['label','key','mult','plus','mode','expr','from','to','over','per','step','order','tail'].forEach(function(k){ r[k] = String(r[k] == null ? '' : r[k]).slice(0, k === 'expr' ? 300 : 80); });
+    if(!Array.isArray(r.vals)) r.vals = [];
+    r.vals = r.vals.slice(0, MAX_S).map(function(v){ return String(v == null ? '' : v).slice(0, 16); });
+    while(r.vals.length < P.sizes.length) r.vals.push('');
+  });
+  return true;
+}
+function load(){
+  var st = lsGet(KEY, null);
+  if(st && st.v === 1 && st.pats && typeof st.pats === 'object'){
+    Object.keys(st.pats).forEach(function(id){ if(!validPattern(st.pats[id])) delete st.pats[id]; else st.pats[id].id = id; });
+    if(Object.keys(st.pats).length){ if(!st.pats[st.cur]) st.cur = Object.keys(st.pats)[0]; return st; }
+  }
+  var ex = example(); return {v: 1, cur: ex.id, pats: {ex: ex}};
+}
+var S = null; S = load();
+var RAW = null, UNSAVED = false;
+function save(){ var t = JSON.stringify(S); try{ localStorage.setItem(KEY, t); RAW = t; UNSAVED = false; }catch(e){ UNSAVED = true; } }
+function P(){ return S.pats[S.cur]; }
+function ownCount(){ return Object.keys(S.pats).filter(function(id){ return !S.pats[id].ex; }).length; }
+
+/* ---------- Pro ---------- */
+var PRO = lsGet(PROKEY, null); if(!PRO || typeof PRO !== 'object') PRO = {};
+function isPro(){ return !!(PRO.email || PRO.gift); }
+function say(t){ var el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(say.t); say.t = setTimeout(function(){ el.classList.remove('on'); }, 4200); }
+function proGate(why, ev){
+  track('pro-limit'); if(ev) track(ev);
+  say(why + ' needs Pro (' + BUY.life.price + ' once or ' + BUY.month.price + ' a month).');
+  $('proSec').scrollIntoView({behavior: 'smooth'});
+}
+
+/* ---------- render ---------- */
+var G = null;
+function compute(){ var p = P(); G = KG.grade(p); return G; }
+function opts(list, cur){ return list.map(function(o){ return '<option value="' + esc(o[0]) + '"' + (o[0] === cur ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); }
+function renderTop(){
+  var p = P();
+  $('patSel').innerHTML = Object.keys(S.pats).map(function(id){ return '<option value="' + esc(id) + '"' + (id === S.cur ? ' selected' : '') + '>' + esc(S.pats[id].name || 'Untitled') + '</option>'; }).join('');
+  $('patName').value = p.name; $('exNote').hidden = !p.ex;
+  $('gSts').value = p.gSts; $('gRows').value = p.gRows; $('gLen').value = p.gLen; $('tol').value = p.tol;
+  $('uLbl').textContent = p.unit; $('tolU').textContent = p.unit;
+  document.querySelectorAll('[data-unit]').forEach(function(b){ b.setAttribute('aria-pressed', String(b.getAttribute('data-unit') === p.unit)); });
+  $('tpl').value = p.tpl; $('once').checked = p.once !== false;
+  $('btnDel').hidden = Object.keys(S.pats).length < 2 && p.ex;
+}
+function rowKeys(kinds){ return P().rows.filter(function(r){ return kinds.indexOf(r.kind) >= 0 && KG.KEY_RE.test(r.key); }).map(function(r){ return [r.key, (r.label || r.key) + ' (' + r.key + ')']; }); }
+function partCell(r){
+  var h = '<td class="part"><input class="lbl" type="text" data-f="label" value="' + esc(r.label) + '" placeholder="What is it? e.g. Back width" aria-label="Row name" maxlength="80">';
+  h += '<details class="set" data-set="' + r.id + '"' + (OPEN[r.id] ? ' open' : '') + '><summary>' + esc(summaryOf(r)) + '</summary>';
+  h += '<div class="meta"><div><label>Type</label><select data-f="kind">' + opts(Object.keys(KINDS).map(function(k){ return [k, KINDS[k]]; }), r.kind) + '</select></div>';
+  h += '<div><label>Short name</label><input type="text" data-f="key" value="' + esc(r.key) + '" maxlength="24" spellcheck="false" autocapitalize="off"></div></div>';
+  if(r.kind === 'w' || r.kind === 'l' || r.kind === 'f'){
+    h += '<div class="opt"><div><label>Multiple of</label><input type="text" inputmode="numeric" data-f="mult" value="' + esc(r.mult) + '"></div>';
+    h += '<div><label>plus</label><input type="text" inputmode="numeric" data-f="plus" value="' + esc(r.plus) + '"></div>';
+    h += '<div><label>Round</label><select data-f="mode">' + opts([['near', 'nearest'], ['up', 'up'], ['down', 'down']], r.mode || 'near') + '</select></div>';
+    if(r.kind === 'f') h += '<div class="wide"><label>Formula</label><input type="text" data-f="expr" value="' + esc(r.expr) + '" spellcheck="false" autocapitalize="off" placeholder="(body - neck) / 2"></div>';
+    h += '</div>';
+  }
+  if(r.kind === 's'){
+    var sts = rowKeys(['w', 'f']), rows = rowKeys(['l', 'f']), none = [['', 'choose…']];
+    h += '<div class="opt two"><div><label>From (sts)</label><select data-f="from">' + opts(none.concat(sts), r.from) + '</select></div>';
+    h += '<div><label>To (sts)</label><select data-f="to">' + opts(none.concat(sts), r.to) + '</select></div>';
+    h += '<div class="wide"><label>Over (rows)</label><select data-f="over">' + opts(none.concat(rows), r.over) + '</select></div>';
+    h += '<div><label>Sts per shaping row</label><select data-f="per">' + opts([['1', '1'], ['2', '2 (each end)'], ['4', '4'], ['6', '6'], ['8', '8']], r.per) + '</select></div>';
+    h += '<div><label>Shape on</label><select data-f="step">' + opts([['2', 'right-side rows'], ['1', 'any row'], ['4', 'every 4th row']], r.step) + '</select></div>';
+    h += '<div><label>Order</label><select data-f="order">' + opts([['short', 'closer first'], ['long', 'further apart first']], r.order) + '</select></div>';
+    h += '<div><label>Plain at end (' + esc(P().unit) + ')</label><input type="text" inputmode="decimal" data-f="tail" value="' + esc(r.tail) + '" placeholder="0"></div></div>';
+  }
+  h += '</details><div class="tools">';
+  if(r.kind === 'w' || r.kind === 'l' || r.kind === 'm') h += '<button class="lnk" data-fillopen="' + r.id + '" aria-expanded="false">Grade rule…</button>';
+  h += '<button class="x" data-del="' + r.id + '" aria-label="Delete row ' + esc(r.label || r.key) + '" title="Delete row">×</button></div>';
+  if(r.kind === 'w' || r.kind === 'l' || r.kind === 'm') h += '<div class="fillBox" id="fb_' + r.id + '" hidden><div><label>First size</label><input type="text" inputmode="decimal" id="fs_' + r.id + '"></div><div><label>+ each size</label><input type="text" inputmode="decimal" id="fp_' + r.id + '"></div><button class="btn small" data-fill="' + r.id + '">Fill</button></div>';
+  h += '<div class="err" id="e_' + r.id + '"></div></td>';
+  return h;
+}
+var OPEN = {};   // rows whose settings are open; kept across redraws
+function summaryOf(r){
+  var t = {w: 'Width → sts', l: 'Length → rows', s: 'Shaping', f: 'Formula', m: 'Measurement'}[r.kind] + ' · ' + (r.key || '?');
+  if(r.kind === 'w' || r.kind === 'l' || r.kind === 'f'){ var m = KG.num(r.mult) || 1, pl = KG.num(r.plus) || 0; if(m > 1 || pl) t += ' · ×' + m + (pl ? '+' + pl : ''); if(r.mode === 'up' || r.mode === 'down') t += ' · round ' + r.mode; }
+  if(r.kind === 'f') t += ' · ' + (r.expr || 'no formula');
+  if(r.kind === 's') t += ' · ' + (r.from || '?') + ' → ' + (r.to || '?') + ' over ' + (r.over || '?');
+  return t;
+}
+function refreshPickers(){
+  var sts = rowKeys(['w', 'f']), rows = rowKeys(['l', 'f']), none = [['', 'choose…']];
+  P().rows.forEach(function(r){
+    if(r.kind !== 's') return;
+    [['from', sts], ['to', sts], ['over', rows]].forEach(function(x){
+      var el = document.querySelector('tr[data-id="' + r.id + '"] [data-f="' + x[0] + '"]'); if(el && el !== document.activeElement) el.innerHTML = opts(none.concat(x[1]), r[x[0]]);
+    });
+  });
+}
+function renderTable(){
+  var p = P(), n = p.sizes.length, h = '<thead><tr><th class="part" scope="col">Measurement</th>';
+  p.sizes.forEach(function(s, i){ h += '<th class="sz" scope="col"><input type="text" data-size="' + i + '" value="' + esc(s) + '" aria-label="Size ' + (i + 1) + ' name" maxlength="16"></th>'; });
+  h += '<th class="add"><button class="btn ghost small" id="btnAddSize" title="Add a size" aria-label="Add a size">+</button>' + (n > 1 ? '<button class="lnk" id="btnDelSize" title="Remove the last size">− last</button>' : '') + '</th></tr></thead><tbody>';
+  p.rows.forEach(function(r){
+    h += '<tr class="k-' + r.kind + '" data-id="' + r.id + '">' + partCell(r);
+    for(var i = 0; i < n; i++){
+      h += '<td class="sz">';
+      if(r.kind === 'w' || r.kind === 'l' || r.kind === 'm') h += '<input type="text" inputmode="decimal" data-v="' + i + '" value="' + esc(r.vals[i]) + '" aria-label="' + esc((r.label || r.key) + ', size ' + (p.sizes[i] || i + 1)) + '">';
+      h += '<div class="res' + (r.kind === 's' ? ' sh' : '') + '" id="c_' + r.id + '_' + i + '"></div></td>';
+    }
+    h += '<td></td></tr>';
+  });
+  h += '</tbody>';
+  $('gt').innerHTML = h;
+}
+function shapeCell(c, unitWord){
+  if(!c) return '';
+  if(c.error === 'short') return '<span class="bad">Needs ' + c.need + ' rows; has ' + c.have + (c.tail ? ' after ' + c.tail + ' plain' : '') + '</span>';
+  if(c.error) return '';
+  var verb = c.dir === 'inc' ? 'inc' : 'dec', h = '<b>' + c.events + '× ' + verb + '</b>';
+  if(c.events){ h += 'every ' + c.a + ' rows ×' + c.na; if(c.nb) h += '<br>then every ' + c.b + ' ×' + c.nb; }
+  if(c.rest) h += '<br>+' + c.rest + ' plain';
+  if(c.left) h += '<br><span class="bad">' + c.left + ' st left over</span>';
+  return h;
+}
+function renderResults(){
+  var p = P(), g = compute(), unit = g.unit;
+  p.rows.forEach(function(r){ var d = document.querySelector('details[data-set="' + r.id + '"] > summary'); if(d) d.textContent = summaryOf(r); });
+  p.rows.forEach(function(r){
+    var row = g.rows[r.key], dup = !row || (row && p.rows.filter(function(x){ return x.key === r.key; }).length > 1);
+    var e = $('e_' + r.id); if(e){ var msg = g.errors.filter(function(x){ return x.key === r.key; }).map(function(x){ return x.msg; }); if(!KG.KEY_RE.test(r.key)) msg = ['Short name: start with a letter; only a–z, 0–9 and _']; e.textContent = msg.length ? msg[0] : ''; }
+    for(var i = 0; i < p.sizes.length; i++){
+      var el = $('c_' + r.id + '_' + i); if(!el) continue;
+      var c = row && !dup ? row.cells[i] : null, h = '';
+      if(c){
+        if(r.kind === 'w' || r.kind === 'l'){
+          h = '<b>' + c.count + '</b>' + (r.kind === 'w' ? 'sts' : 'rows') + '<br><span class="' + (c.off ? 'off' : 'fin') + '" title="Finished size this count gives">' + (c.off ? '⚠ ' : '= ') + KG.fmtLen(c.actual, unit) + ' ' + unit + '</span>';
+        } else if(r.kind === 'f'){ h = '<b>' + c.count + '</b>' + (Math.abs(c.raw - c.count) > 1e-9 ? '<span class="fin">from ' + KG.fmtNum(c.raw) + '</span>' : ''); }
+        else if(r.kind === 's'){ h = shapeCell(c); }
+      }
+      el.innerHTML = h;
+    }
+  });
+  renderText();
+}
+function renderChips(){
+  var p = P(), list = ['{sizes}'];
+  p.rows.forEach(function(r){
+    if(!KG.KEY_RE.test(r.key)) return;
+    if(r.kind === 's') ['', '.a', '.na', '.b', '.nb', '.rest'].forEach(function(s){ list.push('{' + r.key + s + '}'); });
+    else if(r.kind === 'w' || r.kind === 'l') list.push('{' + r.key + '}', '{' + r.key + '.target}', '{' + r.key + '.size}');
+    else list.push('{' + r.key + '}');
+  });
+  $('chips').innerHTML = list.map(function(t){ return '<button class="chip" data-chip="' + esc(t) + '" title="Insert ' + esc(t) + '">' + esc(t) + '</button>'; }).join('');
+}
+function renderText(){
+  var p = P(), f = KG.fill(p.tpl, G, {once: p.once !== false});
+  $('out').textContent = f.text;
+  var w = [];
+  if(f.unknown.length) w.push('No row with the short name ' + f.unknown.slice(0, 6).join(', ') + '. It is left as typed.');
+  p.rows.forEach(function(r){
+    var row = G.rows[r.key]; if(!row || r.kind !== 's') return;
+    row.cells.forEach(function(c, i){
+      if(c && c.error === 'short') w.push((r.label || r.key) + ', size ' + (p.sizes[i] || i + 1) + ': ' + c.events + ' shaping rows don\'t fit in ' + c.have + ' rows. Shape more stitches per row, or on any row.');
+      if(c && c.left) w.push((r.label || r.key) + ', size ' + (p.sizes[i] || i + 1) + ': the stitch counts differ by ' + c.diff + ', which leaves ' + c.left + ' st over. Change a repeat so they differ by a multiple of ' + (KG.num(r.per) || 2) + '.');
+    });
+  });
+  p.rows.forEach(function(r){
+    var row = G.rows[r.key]; if(!row || (r.kind !== 'w' && r.kind !== 'l')) return;
+    var off = []; row.cells.forEach(function(c, i){ if(c && c.off) off.push(p.sizes[i] || i + 1); });
+    if(off.length) w.push((r.label || r.key) + ': size ' + off.join(', ') + ' land more than ' + G.tol + ' ' + G.unit + ' off the measurement after rounding to the repeat.');
+  });
+  $('warns').innerHTML = w.slice(0, 12).map(function(t){ return '<li>' + esc(t) + '</li>'; }).join('');
+}
+function renderAll(){ renderTop(); renderTable(); renderChips(); renderResults(); renderPro(); }
+
+/* ---------- usage signals ---------- */
+function started(){ trackOnce('tool-start'); }
+function checkUse(){
+  var p = P(); if(p.ex || !G) return;
+  var n = p.sizes.length, full = 0;
+  p.rows.forEach(function(r){ if((r.kind === 'w' || r.kind === 'l') && G.rows[r.key] && G.rows[r.key].cells.filter(function(c){ return c; }).length >= Math.min(3, n)) full++; });
+  if(n >= 3 && full >= 2) trackOnce('grade-made');
+  p.rows.forEach(function(r){
+    var row = G.rows[r.key];
+    if(r.kind === 's' && row && row.cells.some(function(c){ return c && !c.error && c.events; })) trackOnce('shaping-used');
+    if(r.kind === 'f' && row && row.cells.some(function(c){ return c; })) trackOnce('formula-used');
+  });
+}
+
+/* ---------- actions ---------- */
+function row(id){ var r = null; P().rows.forEach(function(x){ if(x.id === id) r = x; }); return r; }
+function changed(full){ save(); started(); if(full){ renderTable(); renderChips(); } renderResults(); checkUse(); }
+function addRow(kind){
+  var p = P(); if(p.rows.length >= MAX_ROWS){ say('That\'s the most rows one pattern can hold (' + MAX_ROWS + ').'); return; }
+  var r = newRow(kind, p.sizes.length, p); OPEN[r.id] = 1; p.rows.push(r); changed(true);
+  var el = document.querySelector('tr[data-id="' + r.id + '"] .lbl'); if(el) el.focus();
+}
+function addSize(){
+  var p = P();
+  if(p.sizes.length >= MAX_S){ say('Up to ' + MAX_S + ' sizes.'); return; }
+  if(!isPro() && p.sizes.length >= FREE_S){ proGate('More than ' + FREE_S + ' sizes', 'limit-sizes'); return; }
+  p.sizes.push(''); p.rows.forEach(function(r){ r.vals.push(''); }); changed(true);
+  var el = document.querySelector('[data-size="' + (p.sizes.length - 1) + '"]'); if(el) el.focus();
+}
+function delSize(){
+  var p = P(); if(p.sizes.length < 2) return;
+  var i = p.sizes.length - 1, has = p.rows.some(function(r){ return (r.vals[i] || '').trim(); });
+  if(has && !confirm('Remove size "' + (p.sizes[i] || i + 1) + '" and its measurements?')) return;
+  p.sizes.pop(); p.rows.forEach(function(r){ r.vals.pop(); }); changed(true);
+}
+function convertUnit(to){
+  var p = P(); if(p.unit === to) return;
+  var k = to === 'cm' ? 2.54 : 1 / 2.54;
+  function cv(s){ var v = KG.num(s); return v == null ? s : KG.fmtNum(Math.round(v * k * 100) / 100); }
+  p.rows.forEach(function(r){ if(r.kind === 'w' || r.kind === 'l' || r.kind === 'm') r.vals = r.vals.map(cv); if(r.kind === 's' && r.tail) r.tail = cv(r.tail); });
+  var gl = KG.num(p.gLen);
+  if(gl === 4 && to === 'cm') p.gLen = '10'; else if(gl === 10 && to === 'in') p.gLen = '4'; else p.gLen = cv(p.gLen);   // 4 in and 10 cm are the usual gauge squares
+  var tl = KG.num(p.tol); p.tol = tl === 0.5 && to === 'cm' ? '1' : tl === 1 && to === 'in' ? '0.5' : cv(p.tol);
+  p.tpl = to === 'cm' ? p.tpl.replace(/\} in\b/g, '} cm') : p.tpl.replace(/\} cm\b/g, '} in');
+  p.unit = to; save(); started(); if(to === 'cm') trackOnce('unit-cm');
+  renderAll(); checkUse();
+}
+function fillAcross(id){
+  var r = row(id), p = P(); if(!r) return;
+  var out = KG.fillAcross($('fs_' + id).value, $('fp_' + id).value, p.sizes.length);
+  if(!out){ say('Type the first size\'s measurement and how much it grows each size.'); return; }
+  r.vals = out; trackOnce('fill-across'); changed(true);
+}
+function pasteInto(t, text){
+  var parts = KG.splitPaste(text); if(parts.length < 2) return false;
+  var p = P();
+  if(t.hasAttribute('data-size')){
+    var s0 = +t.getAttribute('data-size');
+    var want = s0 + parts.length;
+    if(want > p.sizes.length){
+      var cap = isPro() ? MAX_S : FREE_S;
+      while(p.sizes.length < Math.min(want, cap)){ p.sizes.push(''); p.rows.forEach(function(r){ r.vals.push(''); }); }
+    }
+    for(var i = 0; i < parts.length && s0 + i < p.sizes.length; i++) p.sizes[s0 + i] = parts[i].slice(0, 16);
+    trackOnce('paste-used'); changed(true);
+    if(want > p.sizes.length && !isPro()) proGate('The other ' + (want - p.sizes.length) + ' sizes', 'limit-sizes');
+    return true;
+  }
+  var tr = t.closest('tr'), r = tr && row(tr.getAttribute('data-id')); if(!r) return false;
+  var c0 = +t.getAttribute('data-v'), lost = 0;
+  parts.forEach(function(v, i){ if(c0 + i < p.sizes.length) r.vals[c0 + i] = v.slice(0, 16); else lost++; });
+  trackOnce('paste-used'); changed(true);
+  if(lost) say(lost + ' number' + (lost > 1 ? 's' : '') + ' didn\'t fit: add sizes first' + (isPro() ? '.' : ' (free covers ' + FREE_S + ').'));
+  return true;
+}
+function newPattern(copy){
+  if(!isPro() && ownCount() >= FREE_PATS){ proGate('More than one pattern of your own', 'limit-patterns'); return; }
+  var np;
+  if(copy){ np = JSON.parse(JSON.stringify(P())); np.id = uid(); np.name = (np.name || 'Pattern').replace(/^Example: /, '') + ' (copy)'; np.ex = false; np.rows.forEach(function(r){ r.id = uid(); }); }
+  else np = blankPattern();
+  if(!copy && S.pats.ex) delete S.pats.ex;   // a fresh start replaces the untouched example
+  S.pats[np.id] = np; S.cur = np.id;
+  if(ownCount() >= 2) trackOnce('pattern-2');
+  save(); started(); renderAll(); $('patName').focus(); $('patName').select();
+}
+function delPattern(){
+  var p = P(); if(!confirm('Delete "' + (p.name || 'this pattern') + '"? This can\'t be undone.')) return;
+  delete S.pats[S.cur];
+  var ids = Object.keys(S.pats); if(!ids.length){ var b = blankPattern(); S.pats[b.id] = b; ids = [b.id]; }
+  S.cur = ids[0]; save(); renderAll();
+}
+function copyText(t){
+  if(navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t).then(function(){ return true; }, function(){ return fallback(); });
+  return Promise.resolve(fallback());
+  function fallback(){ try{ var ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); var ok = document.execCommand('copy'); ta.remove(); return ok; }catch(e){ return false; } }
+}
+function downloadCsv(){
+  var p = P(), csv = KG.toCsv(p, G);
+  var blob = new Blob(['﻿' + csv], {type: 'text/csv'});
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (p.name || 'pattern').replace(/[^A-Za-z0-9 _-]+/g, '').trim().replace(/\s+/g, '-').slice(0, 40).toLowerCase() + '-grading.csv'; document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  track('csv');
+}
+function insertChip(t){
+  var ta = $('tpl'), s = ta.selectionStart || ta.value.length, e = ta.selectionEnd || s;
+  ta.value = ta.value.slice(0, s) + t + ta.value.slice(e); ta.focus(); ta.selectionStart = ta.selectionEnd = s + t.length;
+  P().tpl = ta.value; save(); started(); trackOnce('tpl-edit'); renderText();
+}
+
+/* ---------- buy / unlock ---------- */
+function aff(){
+  var a = ''; try{ a = (new URLSearchParams(location.search).get('a') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
+    if(a) lsSet('kg.aff', {a: a, t: Date.now()}); else { var s = lsGet('kg.aff', null); if(s && s.a && Date.now() - s.t < 60 * 864e5) a = String(s.a).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40); } }catch(e){}
+  return a;
+}
+function buyUrl(t){ var a = aff(); return a ? BUY[t].plan + '?a=' + encodeURIComponent(a) : BUY[t].home; }
+function renderPro(){
+  $('buyLife').href = buyUrl('life'); $('buyMonth').href = buyUrl('month');
+  $('pLife').textContent = BUY.life.price; $('pMonth').textContent = BUY.month.price; $('buyLife').textContent = BUY.life.label; $('buyMonth').textContent = BUY.month.label;
+  $('freeS').textContent = FREE_S; $('maxS').textContent = MAX_S;
+  if(isPro()){
+    $('proBuy').hidden = true;
+    $('proState').innerHTML = '<p class="ok">Pro is on for this browser' + (PRO.email ? ' (' + esc(PRO.email) + ')' : '') + '. Thank you.</p><p>On another device, enter the same email or code there.</p>';
+  } else {
+    $('proBuy').hidden = false;
+    $('proState').innerHTML = PRO_ENDED ? '<p class="err">Your monthly Pro has ended. Your patterns are all still here; adding sizes past ' + FREE_S + ' or another pattern needs Pro again.</p>' : /[?&]bought=1/.test(location.search) ? '<p class="ok">Thanks for buying! Enter the email you paid with to unlock.</p>' : '';
+  }
+}
+function sha256hex(s){ return crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)).then(function(buf){ return Array.prototype.map.call(new Uint8Array(buf), function(b){ return ('0' + b.toString(16)).slice(-2); }).join(''); }); }
+var unlocking = false, PRO_ENDED = false;
+function unlock(){
+  var v = $('proKey').value.trim(), msg = $('proMsg');
+  if(unlocking) return;
+  if(!v){ msg.innerHTML = '<span class="err">Type the email you paid with, or your gift code.</span>'; return; }
+  if(v.indexOf('@') < 0){
+    if(!window.crypto || !crypto.subtle){ msg.innerHTML = '<span class="err">This browser can\'t check codes. Try another browser.</span>'; return; }
+    sha256hex(v.toUpperCase().replace(/\s+/g, '')).then(function(hx){ return giftAsk(hx).then(function(ok){ return [hx, ok]; }); }).then(function(x){
+      if(x[1]){ PRO = {gift: x[0].slice(0, 12)}; lsSet(PROKEY, PRO); PRO_ENDED = false; track('pro-gift'); track('gift-' + x[0].slice(0, 8)); msg.textContent = ''; renderPro(); say('Pro unlocked. Enjoy!'); }
+      else msg.innerHTML = '<span class="err">That code didn\'t match. Check the email it came in, or use the email you paid with.</span>';
+    }, function(){ msg.innerHTML = '<span class="err">Couldn\'t check that code right now. It may be fine: wait a few minutes and try again.</span>'; });
+    return;
+  }
+  unlocking = true; msg.textContent = 'Checking…';
+  fetch(VERIFY_URL, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({app: APP_KEY, email: v})})
+    .then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); })
+    .then(function(j){
+      unlocking = false;
+      if(j && j.ok && j.valid){ PRO = {email: v.toLowerCase(), t: Date.now()}; lsSet(PROKEY, PRO); PRO_ENDED = false; track('pro-unlocked'); msg.textContent = ''; renderPro(); say('Pro unlocked. Thank you!'); }
+      else if(j && j.ok){ track('pro-notfound'); msg.innerHTML = '<span class="err">No purchase found for that email. Use the email you typed at checkout. Just paid? Wait a minute and try again.</span>'; }
+      else throw new Error('bad reply');
+    }).catch(function(){ unlocking = false; msg.innerHTML = '<span class="err">Couldn\'t reach the checker right now. Check your connection, or wait a few minutes and try again.</span>'; });
+}
+/* Monthly Pro: the email is checked again every 3 days; only the checker's own "no purchase" (a cancelled, lapsed subscription) turns Pro off. */
+function recheck(){
+  if(!PRO.email || Date.now() - (PRO.t || 0) < 3 * 864e5) return;
+  fetch(VERIFY_URL, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({app: APP_KEY, email: PRO.email})})
+    .then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
+      if(!j || !j.ok) return;
+      if(j.valid){ PRO.t = Date.now(); lsSet(PROKEY, PRO); return; }
+      PRO = {}; try{ localStorage.removeItem(PROKEY); }catch(e){} PRO_ENDED = true; track('pro-ended'); renderPro();
+    }).catch(function(){});
+}
+var buying = false;
+window.addEventListener('pageshow', function(){ buying = false; });
+function buyClick(e, a, tier){
+  var ev = tier === 'month' ? 'buy-month' : 'buy-life';
+  if(e.ctrlKey || e.metaKey || e.shiftKey){ track('buy-click'); track(ev); return; }
+  e.preventDefault(); if(buying) return; buying = true;
+  var url = a.href, names = SELFTEST ? ['buy-click.' + SRC, ev + '.' + SRC] : SRC ? ['buy-click.' + SRC, 'buy-click', ev] : ['buy-click', ev];
+  var gc = window.goatcounter && window.goatcounter.count;
+  function hit(n){ try{ window.goatcounter.count({path: n, title: n, event: true}); }catch(err){} }
+  if(gc) names.forEach(function(n, i){ setTimeout(function(){ hit(n); }, i * 350); });   // straight to count.js, not the queue: the page is about to leave
+  setTimeout(function(){ location.href = url; }, gc ? names.length * 350 + 100 : 150);
+  setTimeout(function(){ buying = false; }, 3000);
+}
+
+/* ---------- events ---------- */
+document.addEventListener('input', function(e){
+  var t = e.target, p = P();
+  if(['gSts', 'gRows', 'gLen', 'tol'].indexOf(t.id) >= 0){ p[t.id] = t.value; changed(false); return; }
+  if(t.id === 'patName'){ p.name = t.value; save(); var o = $('patSel').querySelector('option[value="' + CSS.escape(S.cur) + '"]'); if(o) o.textContent = t.value || 'Untitled'; return; }
+  if(t.id === 'tpl'){ p.tpl = t.value; save(); started(); trackOnce('tpl-edit'); renderText(); return; }
+  if(t.hasAttribute('data-size')){ p.sizes[+t.getAttribute('data-size')] = t.value; save(); started(); renderText(); return; }
+  var tr = t.closest && t.closest('tr[data-id]'); if(!tr) return;
+  var r = row(tr.getAttribute('data-id')); if(!r) return;
+  if(t.hasAttribute('data-v')){ r.vals[+t.getAttribute('data-v')] = t.value; changed(false); return; }
+  var f = t.getAttribute('data-f');
+  if(f === 'key'){
+    var old = r.key, nk = t.value.trim().toLowerCase().replace(/\s+/g, '_');
+    r.key = nk;
+    if(KG.KEY_RE.test(old) && old !== nk){   // follow the rename everywhere it is used
+      p.rows.forEach(function(x){ ['from', 'to', 'over'].forEach(function(k){ if(x[k] === old) x[k] = nk; }); if(x.kind === 'f') x.expr = x.expr.replace(new RegExp('\\b' + old + '\\b', 'g'), nk); });
+      p.tpl = p.tpl.replace(new RegExp('\\{' + old + '(\\.[A-Za-z]+)?\\}', 'g'), function(all, sub){ return '{' + nk + (sub || '') + '}'; }); $('tpl').value = p.tpl;
+    }
+    save(); started(); renderChips(); renderResults(); checkUse(); return;
+  }
+  if(f === 'label' || f === 'expr' || f === 'mult' || f === 'plus' || f === 'tail'){ r[f] = t.value; changed(false); return; }
+});
+document.addEventListener('change', function(e){
+  var t = e.target, p = P();
+  if(t.id === 'patSel'){ S.cur = t.value; save(); renderAll(); return; }
+  if(t.id === 'once'){ p.once = t.checked; save(); renderText(); return; }
+  var tr = t.closest && t.closest('tr[data-id]'); if(!tr) return;
+  var r = row(tr.getAttribute('data-id')), f = t.getAttribute('data-f'); if(!r || !f) return;
+  if(f === 'kind'){ var nr = newRow(t.value, p.sizes.length, p); nr.id = r.id; nr.label = r.label; nr.key = r.key; if((t.value === 'w' || t.value === 'l' || t.value === 'm') && (r.kind === 'w' || r.kind === 'l' || r.kind === 'm')) nr.vals = r.vals; p.rows[p.rows.indexOf(r)] = nr; changed(true); return; }
+  if(['mode', 'from', 'to', 'over', 'per', 'step', 'order'].indexOf(f) >= 0){ r[f] = t.value; changed(false); return; }
+  if(f === 'key') refreshPickers();   // the shaping rows list the new name; the rest of the table stays, so the next click lands
+});
+document.addEventListener('toggle', function(e){ var d = e.target; if(d && d.hasAttribute && d.hasAttribute('data-set')){ if(d.open) OPEN[d.getAttribute('data-set')] = 1; else delete OPEN[d.getAttribute('data-set')]; } }, true);
+document.addEventListener('paste', function(e){
+  var t = e.target; if(!t || !t.hasAttribute || !(t.hasAttribute('data-v') || t.hasAttribute('data-size'))) return;
+  var text = (e.clipboardData || window.clipboardData).getData('text');
+  if(pasteInto(t, text)) e.preventDefault();
+});
+document.addEventListener('click', function(e){
+  var t = e.target.closest ? e.target.closest('button,a') : null; if(!t) return;
+  if(t.hasAttribute('data-add')){ addRow(t.getAttribute('data-add')); return; }
+  if(t.hasAttribute('data-del')){ var p = P(), r = row(t.getAttribute('data-del')); if(r && r.vals.some(function(v){ return v.trim(); }) && !confirm('Delete the row "' + (r.label || r.key) + '"?')) return; p.rows = p.rows.filter(function(x){ return x.id !== t.getAttribute('data-del'); }); changed(true); return; }
+  if(t.hasAttribute('data-fillopen')){ var b = $('fb_' + t.getAttribute('data-fillopen')); b.hidden = !b.hidden; t.setAttribute('aria-expanded', String(!b.hidden)); if(!b.hidden) $('fs_' + t.getAttribute('data-fillopen')).focus(); return; }
+  if(t.hasAttribute('data-fill')){ fillAcross(t.getAttribute('data-fill')); return; }
+  if(t.hasAttribute('data-chip')){ insertChip(t.getAttribute('data-chip')); return; }
+  if(t.hasAttribute('data-unit')){ convertUnit(t.getAttribute('data-unit')); return; }
+  switch(t.id){
+    case 'btnAddSize': addSize(); return;
+    case 'btnDelSize': delSize(); return;
+    case 'btnNew': newPattern(false); return;
+    case 'btnDup': newPattern(true); return;
+    case 'btnDel': delPattern(); return;
+    case 'btnMine': track('example-clear'); newPattern(false); return;
+    case 'btnCsv': downloadCsv(); return;
+    case 'btnCopy':
+      copyText($('out').textContent).then(function(ok){ say(ok ? 'Pattern text copied. Paste it into your pattern.' : 'Couldn\'t copy. Select the text and copy it by hand.'); });
+      if(P().ex) trackOnce('text-copy-ex'); else track('text-copy');
+      return;
+    case 'btnPrint': track('text-print'); window.print(); return;
+    case 'btnShare': var L = shareLink(); copyText(L).then(function(ok){ say(ok ? 'Link copied. Paste it into an email, a message or a group post.' : 'Couldn\'t copy. The link is ' + L); }); trackOnce('share-copy'); return;
+    case 'btnUnlock': unlock(); return;
+    case 'buyLife': buyClick(e, t, 'life'); return;
+    case 'buyMonth': buyClick(e, t, 'month'); return;
+  }
+});
+['buyLife', 'buyMonth'].forEach(function(id){ $(id).addEventListener('auxclick', function(e){ if(e.button === 1){ track('buy-click'); track(id === 'buyMonth' ? 'buy-month' : 'buy-life'); } }); });
+$('proKey').addEventListener('keydown', function(e){ if(e.key === 'Enter') unlock(); });
+/* another tab saved: take its copy when nothing is being typed here, so an old copy never overwrites it */
+window.addEventListener('storage', function(e){
+  if(e.key === PROKEY || e.key === null){ var np = lsGet(PROKEY, null); PRO = np && typeof np === 'object' ? np : {}; renderPro(); }
+  if(e.key === KEY || e.key === null){ var a = document.activeElement; if(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.id !== 'proKey') { a.addEventListener('blur', function once(){ a.removeEventListener('blur', once); S = load(); HUSH = true; try{ renderAll(); }finally{ HUSH = false; } }); return; } S = load(); HUSH = true; try{ renderAll(); }finally{ HUSH = false; } }
+});
+
+RAW = (function(){ try{ return localStorage.getItem(KEY); }catch(e){ return null; } })();
+renderAll(); recheck();
+var scrolled = false; window.addEventListener('scroll', function(){ if(window.scrollY > 200) scrolled = true; }, {passive: true});
+try{ var seenPro = false, proT = 0; new IntersectionObserver(function(es){ es.forEach(function(x){
+  clearTimeout(proT);
+  if(x.isIntersecting && !seenPro && !isPro()) proT = setTimeout(function(){ if(!scrolled) return; seenPro = true; track('pro-view'); }, 2000);
+}); }, {threshold: 0.4}).observe($('proSec')); }catch(e){}
+if(GC_CODE){ var gs = document.createElement('script'); gs.async = true; gs.src = '//gc.zgo.at/count.js'; gs.setAttribute('data-goatcounter', 'https://' + GC_CODE + '.goatcounter.com/count'); document.head.appendChild(gs); }
+(function(){
+  var q = new URLSearchParams(location.search);
+  var via = (q.get('via') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20), af = (q.get('a') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
+  if(VIA_EV) track('via-' + VIA_EV);
+  if(UNSHARE) track('unshare-' + UNSHARE);
+  if(af) track('aff-' + af);
+  if(q.get('bought') === '1'){ trackOnce('bought-return'); if(!isPro()) setTimeout(function(){ $('proSec').scrollIntoView(); $('proKey').focus(); }, 400); }
+  if(via.indexOf('selftest') === 0 && q.get('fire') === 'all') ALL_EV.forEach(function(n){ track(n); });   // live check only: every event once, all tagged .selftest*
+})();
+window.KGP = {state: function(){ return S; }, grade: function(){ return G; }, pending: function(){ return QUEUE.length + (SENDING ? 1 : 0); }, queue: function(){ return QUEUE.slice(); }};   // for tests
+})();
+</script>
+</body>
+</html>
