@@ -170,7 +170,8 @@ footer.site{margin:40px 0 30px;font-size:15px}
       <input type="text" inputmode="decimal" id="gLen" aria-label="Gauge width"><span class="unitLbl" id="uLbl">in</span>
       <span class="seg" role="group" aria-label="Units"><button data-unit="in" aria-pressed="true">inches</button><button data-unit="cm" aria-pressed="false">cm</button></span>
     </div>
-    <p class="help">Blocked gauge, in the stitch the piece is worked in. Switching units converts every measurement.</p>
+    <p class="help">Blocked gauge, in the stitch the piece is worked in. Switching units converts every measurement; switching back restores what you typed.</p>
+    <p class="gate" id="gLenHint" hidden></p>
   </section>
 
   <section class="card" aria-labelledby="h2s">
@@ -411,6 +412,7 @@ var KG = (function(){
     var byKey = {}, seen = {};
     P.rows.forEach(function(r){
       if(!KEY_RE.test(r.key || '')){ errors.push({key: r.key, msg: 'Short name must start with a letter: a–z, 0–9, _'}); return; }
+      if(FUNCS[r.key] || r.key === 'sizes'){ errors.push({key: r.key, msg: '"' + r.key + '" is a reserved word: pick another short name'}); return; }
       if(byKey[r.key]){ errors.push({key: r.key, msg: 'Two rows are both called "' + r.key + '"'}); return; }
       byKey[r.key] = r;
     });
@@ -500,7 +502,7 @@ var KG = (function(){
   /* ---------- pattern text ---------- */
   // "Cast on {hem} sts." -> "Cast on 88 (96, 104) sts." opts: {once: true} writes a value once when every size has it.
   // {sizes} -> "XS (S, M)". {key.size} -> finished measurement (rounded). Values that don't apply print as "–".
-  var SUBS = {w: ['count', 'sts', 'target', 'size', 'actual'], l: ['count', 'rows', 'target', 'size', 'actual'], f: ['count'], m: ['target', 'size'],
+  var SUBS = {w: ['count', 'sts', 'target', 'size', 'actual', 'in', 'cm'], l: ['count', 'rows', 'target', 'size', 'actual', 'in', 'cm'], f: ['count'], m: ['target', 'size', 'in', 'cm'],
               s: ['times', 'events', 'a', 'na', 'b', 'nb', 'rest', 'left']};
   function bracket(vals, opts){
     if(!vals.length) return '';
@@ -515,9 +517,11 @@ var KG = (function(){
       var row = G.rows[key];
       if(!row){ unknown.push(all); return all; }
       if(sub && (SUBS[row.kind] || []).indexOf(sub) < 0){ badsub.push(all); return all; }
+      var conv = sub === 'in' || sub === 'cm';   // the finished size in either unit, for "36 in / 91.5 cm" patterns
       var vals = G.sizes.map(function(s, i){
-        var v = pick(row, i, sub);
+        var v = pick(row, i, conv ? 'actual' : sub);
         if(v == null) return '–';
+        if(conv) return fmtLen(sub === G.unit ? v : sub === 'cm' ? v * 2.54 : v / 2.54, sub);
         var lenLike = sub === 'size' || sub === 'actual' || sub === 'target' || row.kind === 'm';
         return lenLike ? fmtLen(v, G.unit) : fmtNum(v);
       });
@@ -572,7 +576,7 @@ var KG = (function(){
 
   return {num: num, fmtLen: fmtLen, fmtNum: fmtNum, countFor: countFor, snap: snap, shaping: shaping, ordered: ordered,
           parse: parse, names: names, evalTree: evalTree, grade: grade, pick: pick, bracket: bracket, fill: fill,
-          toCsv: toCsv, csvCell: csvCell, repeat: repeat, SUBS: SUBS, splitPaste: splitPaste, fillAcross: fillAcross, KEY_RE: KEY_RE};
+          toCsv: toCsv, csvCell: csvCell, repeat: repeat, SUBS: SUBS, FUNCS: FUNCS, splitPaste: splitPaste, fillAcross: fillAcross, KEY_RE: KEY_RE};
 })();
 if(typeof module !== 'undefined') module.exports = KG;
 /*CORE-END*/
@@ -626,7 +630,7 @@ function shareLink(){
 }
 var FUNNEL_EV = {'tool-start':1, 'grade-made':1, 'shaping-used':1, 'text-copy':1, 'csv':1, 'pro-view':1, 'pro-limit':1, 'buy-click':1, 'pro-unlocked':1, 'pro-gift':1, 'share-copy':1};
 var ALL_EV = ['tool-start','grade-made','shaping-used','formula-used','text-copy','text-copy-ex','text-print','csv','tpl-edit','paste-used','fill-across',
-              'example-clear','unit-cm','pattern-2','pro-view','pro-limit','limit-sizes','limit-patterns','buy-click','buy-life','buy-month',
+              'example-clear','unit-cm','pattern-2','grade-made-again','pro-view','pro-limit','limit-sizes','limit-patterns','buy-click','buy-life','buy-month',
               'bought-return','pro-unlocked','pro-notfound','pro-gift','pro-ended','share-copy'];
 var ONCE = {}, QUEUE = [], SENDING = false, GC_READY = 0, HUSH = false;
 var SELFTEST = SRC.indexOf('selftest') === 0;   // self-tests send only "<event>.selftest*", never the real counts
@@ -644,14 +648,19 @@ function drain(){
   if(!GC_READY){ GC_READY = Date.now(); }
   if(Date.now() - GC_READY < 1500){ SENDING = true; setTimeout(function(){ SENDING = false; drain(); }, 1500 - (Date.now() - GC_READY)); return; }
   var n = QUEUE.shift(); SENDING = true;
-  try{ window.goatcounter.count({path: n, title: n, event: true}); }catch(e){}
+  try{ window.goatcounter.count({path: n, title: n, event: true}); if(PERSIST[n]) onceMark(n); }catch(e){}
   setTimeout(function(){ SENDING = false; drain(); }, 700);
 }
 /* these count people, not page loads: once per browser, kept in storage (attack r1 #5) */
-var PERSIST = {'tool-start':1, 'grade-made':1, 'shaping-used':1, 'formula-used':1, 'text-copy':1, 'text-copy-ex':1, 'pattern-2':1, 'example-clear':1, 'paste-used':1, 'fill-across':1, 'tpl-edit':1, 'unit-cm':1, 'share-copy':1};
+var PERSIST = {'tool-start':1, 'grade-made':1, 'bought-return':1, 'shaping-used':1, 'formula-used':1, 'text-copy':1, 'text-copy-ex':1, 'pattern-2':1, 'example-clear':1, 'paste-used':1, 'fill-across':1, 'tpl-edit':1, 'unit-cm':1, 'share-copy':1};
+function onceGet(){ var d = lsGet('kg.once', {}); return d && typeof d === 'object' ? d : {}; }
+function onceMark(n){ if(SELFTEST) return; var d = onceGet(); if(!d[n]){ d[n] = Date.now(); lsSet('kg.once', d); } }   // written when the hit has gone out, so a tab closed too soon doesn't lose it (attack r2 #4)
 function trackOnce(name){
   if(HUSH || ONCE[name]) return; ONCE[name] = 1;
-  if(PERSIST[name] && !SELFTEST){ var d = lsGet('kg.once', {}); if(!d || typeof d !== 'object') d = {}; if(d[name]) return; d[name] = Date.now(); lsSet('kg.once', d); }
+  if(PERSIST[name] && !SELFTEST){
+    var t = onceGet()[name];
+    if(t){ if(name === 'grade-made' && Date.now() - t > 3 * 864e5) trackOnce('grade-made-again'); return; }   // back 3+ days later with another grade
+  }
   track(name);
 }
 
@@ -671,18 +680,19 @@ function newRow(kind, n, P){
   return r;
 }
 function freeKey(P, base){ var have = {}; (P ? P.rows : []).forEach(function(r){ have[r.key] = 1; }); if(!have[base]) return base; for(var i = 2; ; i++) if(!have[base + i]) return base + i; }
-var DEF_TPL = 'Sizes: {sizes}\nFinished chest: {bust} in\n\nBACK\nCast on {body} sts. Work in 2x2 rib for {rib} rows.\nWork even until piece measures {len.target} in from cast-on edge, about {len} rows. Place a marker each side for underarm.\nContinue until armhole measures {arm_depth.target} in. Bind off {shoulder} sts at the beginning of the next 2 rows. Bind off the remaining {neck} sts for the back neck.\n\nSLEEVES\nCast on {cuff} sts. Work in 2x2 rib for {rib} rows.\nIncrease 1 st at each end of every {sleeve_inc.a} rows {sleeve_inc.na} times, then every {sleeve_inc.b} rows {sleeve_inc.nb} times. {upper_arm} sts.\nWork even for {sleeve_inc.rest} rows, until sleeve measures {sleeve_len.target} in above the rib. Bind off.';
+var DEF_TPL = 'Sizes: {sizes}\nFinished chest: {bust} in / {bust.cm} cm\n\nBACK\nCast on {body} sts. Work in 2x2 rib for {rib} rows.\nWork even until piece measures {len.target} in / {len.cm} cm from cast-on edge, about {len} rows. Place a marker each side for underarm.\nContinue until armhole measures {arm_depth.target} in. Bind off {shoulder} sts at the beginning of the next 2 rows. Bind off the remaining {neck} sts for the back neck.\n\nSLEEVES\nCast on {cuff} sts. Work in 2x2 rib for {rib} rows.\nIncrease 1 st at each end of every {sleeve_inc.a} rows {sleeve_inc.na} times, then every {sleeve_inc.b} rows {sleeve_inc.nb} times. {upper_arm} sts.\nWork even for {sleeve_inc.rest} rows, until sleeve measures {sleeve_len.target} in above the rib. Bind off.';
 function example(){
   var sizes = ['1', '2', '3', '4', '5'];
   var P = {id: 'ex', name: 'Example: drop-shoulder pullover', ex: true, unit: 'in', gSts: '18', gRows: '24', gLen: '4', tol: '0.5', sizes: sizes, rows: [], tpl: DEF_TPL, once: true};
-  function add(kind, key, label, vals, extra){ var r = newRow(kind, sizes.length, P); r.key = key; r.label = label; if(vals) r.vals = vals.slice(); for(var k in extra) r[k] = extra[k]; P.rows.push(r); }
+  function add(kind, key, label, vals, extra){ var r = newRow(kind, sizes.length, P); r.id = 'ex' + key.replace(/_/g, ''); r.key = key; r.label = label; if(vals) r.vals = vals.slice(); for(var k in extra) r[k] = extra[k]; P.rows.push(r); }
   add('m', 'bust', 'Finished chest', ['36', '40', '44', '48', '52']);
   add('w', 'body', 'Back width (half the chest)', ['18', '20', '22', '24', '26'], {mult: '4', plus: '2'});
   add('l', 'rib', 'Ribbing depth', ['2', '2', '2', '2.5', '2.5'], {mult: '2'});
   add('l', 'len', 'Hem to underarm', ['14', '14.5', '15', '15.5', '16'], {mult: '2'});
   add('l', 'arm_depth', 'Armhole depth', ['7.5', '8', '8.5', '9', '9.5'], {mult: '2'});
-  add('w', 'neck', 'Back neck width', ['7', '7', '7.5', '7.5', '8'], {mult: '2'});
-  add('f', 'shoulder', 'Each shoulder', null, {expr: '(body - neck) / 2', mode: 'down'});
+  add('w', 'neck_w', 'Back neck width', ['7', '7', '7.5', '7.5', '8'], {mult: '2'});
+  add('f', 'shoulder', 'Each shoulder', null, {expr: '(body - neck_w) / 2', mode: 'down'});
+  add('f', 'neck', 'Back neck bind-off', null, {expr: 'body - 2 * shoulder'});   // whatever is left, so the three bind-offs always add up
   add('w', 'cuff', 'Cuff width', ['8', '8.5', '9', '9.5', '10'], {mult: '4', plus: '2'});
   add('w', 'upper_arm', 'Upper arm width', ['13', '14', '15', '16.5', '18'], {mult: '2'});
   add('l', 'sleeve_len', 'Sleeve length above the rib', ['15', '15', '15.5', '15.5', '16'], {mult: '2'});
@@ -707,6 +717,7 @@ function validPattern(P){
   if(!P.sizes.length) P.sizes = ['S'];
   P.once = P.once !== false; P.ex = !!P.ex;
   if(P.exv && typeof P.exv !== 'object') delete P.exv;
+  if(P.orig && (typeof P.orig !== 'object' || !P.orig.vals)) delete P.orig;
   P.rows = P.rows.filter(function(r){ return r && KINDS[r.kind]; }).slice(0, MAX_ROWS);
   P.rows.forEach(function(r){
     if(typeof r.id !== 'string' || !/^[A-Za-z0-9]{1,24}$/.test(r.id)) r.id = uid();
@@ -729,8 +740,12 @@ var S = null; S = load();
 var RAW = null, UNSAVED = false;
 function save(){ var t = JSON.stringify(S); try{ localStorage.setItem(KEY, t); RAW = t; UNSAVED = false; }catch(e){ UNSAVED = true; } var w = $('saveWarn'); if(w) w.hidden = !UNSAVED; }
 function P(){ return S.pats[S.cur]; }
-function baseVals(e){ var m = {}; e.rows.forEach(function(r){ m[r.key] = r.vals.slice(); }); return m; }
-function exEdited(p){ var e = example(); return JSON.stringify([p.gSts, p.gRows, p.gLen, p.sizes, p.tpl, p.rows.map(function(r){ return [r.key, r.kind, r.vals, r.mult, r.plus, r.mode, r.expr]; })]) !== JSON.stringify([e.gSts, e.gRows, e.gLen, e.sizes, e.tpl, e.rows.map(function(r){ return [r.key, r.kind, r.vals, r.mult, r.plus, r.mode, r.expr]; })]); }
+/* the example's numbers by row id (renaming a row can't hide them), in inches */
+function baseVals(e){ var m = {}; e.rows.forEach(function(r){ m[r.id] = r.vals.slice(); }); return m; }
+function exEdited(p){
+  function sig(x){ return JSON.stringify([x.name, x.unit, x.tol, x.gSts, x.gRows, x.gLen, x.sizes, x.tpl, x.once, x.rows.map(function(r){ var c = {}; Object.keys(r).sort().forEach(function(k){ if(k !== 'id') c[k] = r[k]; }); return c; })]); }
+  return sig(p) !== sig(example());
+}
 function ownCount(){ return Object.keys(S.pats).filter(function(id){ return !S.pats[id].ex; }).length; }
 
 /* ---------- Pro ---------- */
@@ -753,10 +768,15 @@ function renderTop(){
   $('patSel').innerHTML = Object.keys(S.pats).map(function(id){ return '<option value="' + esc(id) + '"' + (id === S.cur ? ' selected' : '') + '>' + esc(S.pats[id].name || 'Untitled') + '</option>'; }).join('');
   $('patName').value = p.name; $('exNote').hidden = !p.ex;
   $('gSts').value = p.gSts; $('gRows').value = p.gRows; $('gLen').value = p.gLen; $('tol').value = p.tol;
-  $('uLbl').textContent = p.unit; $('tolU').textContent = p.unit;
+  $('uLbl').textContent = p.unit; $('tolU').textContent = p.unit; gHint();
   document.querySelectorAll('[data-unit]').forEach(function(b){ b.setAttribute('aria-pressed', String(b.getAttribute('data-unit') === p.unit)); });
   $('tpl').value = p.tpl; $('once').checked = p.once !== false;
   $('btnDel').hidden = Object.keys(S.pats).length < 2 && p.ex;
+}
+function gHint(){   // a converted 10.16 cm swatch is right for the numbers it came from, but not for a gauge measured over 10 cm
+  var p = P(), g = KG.num(p.gLen), std = p.unit === 'cm' ? 10 : 4, h = $('gLenHint');
+  h.hidden = g == null || Math.abs(g - std) < 1e-9;
+  if(!h.hidden) h.textContent = 'Your gauge is counted over ' + p.gLen + ' ' + p.unit + ' (converted). If you measured your swatch over ' + std + ' ' + p.unit + ', change that box to ' + std + '.';
 }
 function rowKeys(kinds){ return P().rows.filter(function(r){ return kinds.indexOf(r.kind) >= 0 && KG.KEY_RE.test(r.key); }).map(function(r){ return [r.key, (r.label || r.key) + ' (' + r.key + ')']; }); }
 function partCell(r){
@@ -800,7 +820,7 @@ function normKey(v){ return String(v || '').trim().toLowerCase().replace(/\s+/g,
 function keyProblem(r, v){
   var nk = normKey(v);
   if(!KG.KEY_RE.test(nk)) return 'Short name: start with a letter; only a–z, 0–9 and _';
-  if(nk === 'sizes') return '"sizes" is taken by the size list';
+  if(nk === 'sizes' || KG.FUNCS[nk]) return '"' + nk + '" is a reserved word';
   if(P().rows.some(function(x){ return x !== r && x.key === nk; })) return 'Another row is already called "' + nk + '"';
   return '';
 }
@@ -879,7 +899,8 @@ function renderChips(){
   p.rows.forEach(function(r){
     if(!KG.KEY_RE.test(r.key)) return;
     if(r.kind === 's') ['', '.a', '.na', '.b', '.nb', '.rest'].forEach(function(s){ list.push('{' + r.key + s + '}'); });
-    else if(r.kind === 'w' || r.kind === 'l') list.push('{' + r.key + '}', '{' + r.key + '.target}', '{' + r.key + '.size}');
+    else if(r.kind === 'w' || r.kind === 'l') list.push('{' + r.key + '}', '{' + r.key + '.target}', '{' + r.key + '.size}', '{' + r.key + (p.unit === 'cm' ? '.in' : '.cm') + '}');
+    else if(r.kind === 'm') list.push('{' + r.key + '}', '{' + r.key + (p.unit === 'cm' ? '.in' : '.cm') + '}');
     else list.push('{' + r.key + '}');
   });
   $('chips').innerHTML = list.map(function(t){ return '<button class="chip" data-chip="' + esc(t) + '" title="Insert ' + esc(t) + '">' + esc(t) + '</button>'; }).join('');
@@ -889,6 +910,8 @@ function renderText(){
   $('out').textContent = f.text;
   var w = [];
   if(f.unknown.length) w.push('No row with the short name ' + f.unknown.slice(0, 6).join(', ') + '. It is left as typed.');
+  var left = f.text.split('\n').filter(function(l){ return /[{}]/.test(l.replace(/\{[a-z][a-z0-9_]*(\.[a-z]+)?\}/gi, '')); });
+  if(left.length) w.push('A curly bracket isn\'t closed or has a space or dash in it: "' + left[0].trim().slice(0, 60) + '". Use the form {short_name}.');
   if(f.badsub.length) w.push(f.badsub.slice(0, 6).join(', ') + ': that row has no such number. Use the buttons above the wording.');
   p.rows.forEach(function(r){ var row = G.rows[r.key]; if(row && row.cells.some(function(c){ return c && c.unread; })) w.push((r.label || r.key) + ': a number can\'t be read and prints as –. Write it like 34, 34.5 or 34 1/2.'); });
   p.rows.forEach(function(r){
@@ -912,11 +935,11 @@ function started(){ trackOnce('tool-start'); }
 /* "Their own grade": at least 3 sizes and 2 width/length rows with 3+ readable numbers each that are not the example's own numbers
    (an edited example and a copy of it count where the designer changed them). */
 function ownRows(p){
-  var base = p.ex ? baseVals(example()) : (p.exv || {}), n = p.sizes.length, k = 0;
+  var base = p.ex ? baseVals(example()) : (p.exv || {}), n = p.sizes.length, k = 0, f = p.unit === 'cm' ? 2.54 : 1;   // base is in inches
   p.rows.forEach(function(r){
     if(r.kind !== 'w' && r.kind !== 'l') return;
-    var b = base[r.key] || [], mine = 0;
-    r.vals.forEach(function(v, i){ if(KG.num(v) != null && String(v).trim() !== String(b[i] == null ? '' : b[i]).trim()) mine++; });
+    var b = base[r.id] || [], mine = 0;
+    r.vals.forEach(function(v, i){ var x = KG.num(v), y = KG.num(b[i]); if(x != null && (y == null || Math.abs(x - y * f) > 0.02 * f)) mine++; });
     if(mine >= Math.min(3, n)) k++;
   });
   return k;
@@ -954,17 +977,36 @@ function delSize(){
   if(has && !confirm('Remove size "' + (p.sizes[i] || i + 1) + '" and its measurements?')) return;
   p.sizes.pop(); p.rows.forEach(function(r){ r.vals.pop(); }); changed(true);
 }
+/* Switching units converts every measurement from the numbers as first typed (kept in p.orig), never from an already converted
+   copy, and switching back puts the typed numbers back where they weren't changed since. Converted values keep 4 decimals, so a count
+   can only move if a measurement sits within 0.0001 of a rounding edge (attack r2 #2). */
 function convertUnit(to){
   var p = P(); if(p.unit === to) return;
   var k = to === 'cm' ? 2.54 : 1 / 2.54;
-  function cv(s){ var v = KG.num(s); return v == null ? s : KG.fmtNum(Math.round(v * k * 100) / 100); }
-  p.rows.forEach(function(r){ if(r.kind === 'w' || r.kind === 'l' || r.kind === 'm') r.vals = r.vals.map(cv); if(r.kind === 's' && r.tail) r.tail = cv(r.tail); });
-  p.gLen = cv(p.gLen);   // exact (4 in = 10.16 cm), so no stitch or row count moves when the units change (attack r1 #3)
-  var tl = KG.num(p.tol); p.tol = tl === 0.5 && to === 'cm' ? '1' : tl === 1 && to === 'in' ? '0.5' : cv(p.tol);
+  function fmt(v){ return String(Math.round(v * 10000) / 10000); }
+  function cv(s){ var v = KG.num(s); return v == null ? s : fmt(v * k); }
+  var o = p.orig && p.orig.unit === to ? p.orig : null;   // going back to the units the numbers were typed in
+  function back(cur, typed){ var c = KG.num(cur), t = KG.num(typed); return t != null && c != null && Math.abs(c - t / k) < 1e-6 ? typed : cv(cur); }
+  if(!o) p.orig = {unit: p.unit, gLen: p.gLen, tol: p.tol, vals: {}, tail: {}};
+  p.rows.forEach(function(r){
+    if(r.kind === 'w' || r.kind === 'l' || r.kind === 'm'){
+      if(o && o.vals[r.id]) r.vals = r.vals.map(function(v, i){ return back(v, o.vals[r.id][i]); });
+      else { if(!o) p.orig.vals[r.id] = r.vals.slice(); r.vals = r.vals.map(cv); }
+    }
+    if(r.kind === 's' && r.tail){ if(o && o.tail[r.id] != null) r.tail = back(r.tail, o.tail[r.id]); else { if(!o) p.orig.tail[r.id] = r.tail; r.tail = cv(r.tail); } }
+  });
+  p.gLen = o ? back(p.gLen, o.gLen) : cv(p.gLen);
+  var tl = KG.num(p.tol); p.tol = o ? back(p.tol, o.tol) : tl === 0.5 && to === 'cm' ? '1' : tl === 1 && to === 'in' ? '0.5' : cv(p.tol);
+  if(o) delete p.orig;
   var kinds = {}; p.rows.forEach(function(r){ kinds[r.key] = r.kind; });
-  p.tpl = p.tpl.replace(/\{([a-z][a-z0-9_]*)(?:\.([a-z]+))?\}(\s?)(in|cm)\b/gi, function(all, key, sub, sp, u){   // only a unit printed right after a measurement
+  var other = to === 'cm' ? 'in' : 'cm';
+  p.tpl = p.tpl.replace(/\{([a-z][a-z0-9_]*)(?:\.([a-z]+))?\}(?:(\s?)(in|cm)\b)?/gi, function(all, key, sub, sp, u){
+    if(sub && /^(in|cm)$/i.test(sub)){   // "{bust} in / {bust.cm} cm" becomes "{bust} cm / {bust.in} in"
+      var ns = sub.toLowerCase() === 'in' ? 'cm' : 'in';
+      return '{' + key + '.' + ns + '}' + (u ? sp + (u.toLowerCase() === sub.toLowerCase() ? ns : u) : '');
+    }
     var len = kinds[key] === 'm' || (sub && /^(target|size|actual)$/i.test(sub) && (kinds[key] === 'w' || kinds[key] === 'l'));
-    return len && u.toLowerCase() !== to ? all.slice(0, all.length - u.length) + to : all;
+    return u && len && u.toLowerCase() === other ? all.slice(0, all.length - u.length) + to : all;   // only a unit printed right after a measurement
   });
   p.unit = to; save(); started(); if(to === 'cm') trackOnce('unit-cm');
   renderAll(); checkUse();
@@ -1002,8 +1044,10 @@ function newPattern(copy){
   var np;
   if(copy){
     np = JSON.parse(JSON.stringify(P())); np.id = uid(); np.name = (np.name || 'Pattern').replace(/^Example: /, '') + ' (copy)';
-    if(P().ex) np.exv = baseVals(example());   // a copy of the example only counts as the designer's own work where its numbers differ
-    np.ex = false; np.rows.forEach(function(r){ r.id = uid(); });
+    var from = P().ex ? baseVals(example()) : (P().exv || null), exv = {};
+    np.rows.forEach(function(r){ var nid = uid(); if(from && from[r.id]) exv[nid] = from[r.id]; r.id = nid; });   // a copy of the example only counts as the designer's own work where its numbers differ
+    if(from) np.exv = exv; else delete np.exv;
+    np.ex = false;
   }
   else np = blankPattern();
   if(!copy && S.pats.ex){   // a fresh start replaces the example; ask first if it was changed
@@ -1050,13 +1094,14 @@ function renderPro(){
   $('pLife').textContent = BUY.life.price; $('pMonth').textContent = BUY.month.price; $('buyLife').textContent = BUY.life.label; $('buyMonth').textContent = BUY.month.label;
   $('freeS').textContent = FREE_S; $('maxS').textContent = MAX_S;
   if(isPro()){
-    $('proBuy').hidden = true;
+    $('proBuy').hidden = true; $('gateNote').hidden = true; $('patGate').hidden = true;
     $('proState').innerHTML = '<p class="ok">Pro is on for this browser' + (PRO.email ? ' (' + esc(PRO.email) + ')' : '') + '. Thank you.</p><p>On another device, enter the same email or code there.</p>';
   } else {
     $('proBuy').hidden = false;
-    $('proState').innerHTML = PRO_ENDED ? '<p class="err">Your monthly Pro has ended. Your patterns are all still here; adding sizes past ' + FREE_S + ' or another pattern needs Pro again.</p>' : /[?&]bought=1/.test(location.search) ? '<p class="ok">Thanks for buying! Enter the email you paid with to unlock.</p>' : '';
+    $('proState').innerHTML = PRO_ENDED ? '<p class="err">Your monthly Pro has ended. Your patterns are all still here; adding sizes past ' + FREE_S + ' or another pattern needs Pro again.</p>' : boughtFlag() ? '<p class="ok">Thanks for buying! Enter the email you paid with to unlock.</p>' : '';
   }
 }
+function boughtFlag(){ if(/[?&]bought=1/.test(location.search)) return true; try{ return sessionStorage.getItem('kg.bought') === '1'; }catch(e){ return false; } }
 function sha256hex(s){ return crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)).then(function(buf){ return Array.prototype.map.call(new Uint8Array(buf), function(b){ return ('0' + b.toString(16)).slice(-2); }).join(''); }); }
 var unlocking = false, PRO_ENDED = false;
 function unlock(){
@@ -1108,7 +1153,7 @@ function buyClick(e, a, tier){
 /* ---------- events ---------- */
 document.addEventListener('input', function(e){
   var t = e.target, p = P();
-  if(['gSts', 'gRows', 'gLen', 'tol'].indexOf(t.id) >= 0){ p[t.id] = t.value; changed(false); return; }
+  if(['gSts', 'gRows', 'gLen', 'tol'].indexOf(t.id) >= 0){ p[t.id] = t.value; if(p.orig) delete p.orig; gHint(); changed(false); return; }   // a new gauge: the old typed numbers no longer go with it
   if(t.id === 'patName'){ p.name = t.value; save(); var o = $('patSel').querySelector('option[value="' + CSS.escape(S.cur) + '"]'); if(o) o.textContent = t.value || 'Untitled'; return; }
   if(t.id === 'tpl'){ p.tpl = t.value; save(); started(); trackOnce('tpl-edit'); renderText(); return; }
   if(t.hasAttribute('data-size')){ p.sizes[+t.getAttribute('data-size')] = t.value; save(); started(); renderText(); return; }
@@ -1152,6 +1197,7 @@ document.addEventListener('click', function(e){
     case 'btnMine': track('example-clear'); newPattern(false); return;
     case 'btnCsv': downloadCsv(); return;
     case 'btnCopy':
+      if(!/\d/.test($('out').textContent)){ say('Nothing to copy yet: write your wording on the left.'); return; }
       copyText($('out').textContent).then(function(ok){ say(ok ? 'Pattern text copied. Paste it into your pattern.' : 'Couldn\'t copy. Select the text and copy it by hand.'); if(ok) copied(); });
       return;
     case 'btnPrint': track('text-print'); window.print(); return;
@@ -1162,7 +1208,7 @@ document.addEventListener('click', function(e){
   }
 });
 ['buyLife', 'buyMonth'].forEach(function(id){ $(id).addEventListener('auxclick', function(e){ if(e.button === 1){ track('buy-click'); track(id === 'buyMonth' ? 'buy-month' : 'buy-life'); } }); });
-$('out').addEventListener('copy', function(){ copied(); });   // copied by hand counts too
+$('out').addEventListener('copy', function(){ var t = String(window.getSelection ? window.getSelection() : ''); if(t.trim().length >= 20 && /\d/.test(t)) copied(); });   // copied by hand counts too
 $('proKey').addEventListener('keydown', function(e){ if(e.key === 'Enter') unlock(); });
 /* another tab saved: take its copy when nothing is being typed here, so an old copy never overwrites it */
 window.addEventListener('storage', function(e){
@@ -1191,7 +1237,9 @@ if(GC_CODE){ var gs = document.createElement('script'); gs.async = true; gs.src 
   if(VIA_EV) track('via-' + VIA_EV);
   if(UNSHARE) track('unshare-' + UNSHARE);
   if(af) track('aff-' + af);
-  if(q.get('bought') === '1'){ trackOnce('bought-return'); seenPro = true; if(!isPro()) setTimeout(function(){ $('proSec').scrollIntoView(); $('proKey').focus(); }, 400); }   // back from paying: not a pro-view
+  var boughtNow = q.get('bought') === '1';
+  if(boughtNow){ try{ sessionStorage.setItem('kg.bought', '1'); q.delete('bought'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q.toString() : '') + location.hash); }catch(e){} }   // a reload doesn't count it again (attack r2 #6)
+  if(boughtNow){ trackOnce('bought-return'); seenPro = true; if(!isPro()) setTimeout(function(){ $('proSec').scrollIntoView(); $('proKey').focus(); }, 400); }   // back from paying: not a pro-view
   if(via.indexOf('selftest') === 0 && q.get('fire') === 'all') ALL_EV.forEach(function(n){ track(n); });   // live check only: every event once, all tagged .selftest*
 })();
 window.KGP = {state: function(){ return S; }, grade: function(){ return G; }, pending: function(){ return QUEUE.length + (SENDING ? 1 : 0); }, queue: function(){ return QUEUE.slice(); }};   // for tests
