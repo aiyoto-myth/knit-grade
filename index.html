@@ -631,7 +631,8 @@ function shareLink(){
 var FUNNEL_EV = {'tool-start':1, 'grade-made':1, 'shaping-used':1, 'text-copy':1, 'csv':1, 'pro-view':1, 'pro-limit':1, 'buy-click':1, 'pro-unlocked':1, 'pro-gift':1, 'share-copy':1};
 var ALL_EV = ['tool-start','grade-made','shaping-used','formula-used','text-copy','text-copy-ex','text-print','csv','tpl-edit','paste-used','fill-across',
               'example-clear','unit-cm','pattern-2','grade-made-again','pro-view','pro-limit','limit-sizes','limit-patterns','buy-click','buy-life','buy-month',
-              'bought-return','pro-unlocked','pro-notfound','pro-gift','pro-ended','share-copy'];
+              'bought-return','pro-unlocked','pro-notfound','pro-gift','pro-ended','share-copy',
+              'u-start','u-result','u-export','u-wall','u-return','u-size-1','u-size-2','u-size-3-5','u-size-6-10','u-size-11-20','u-size-21-50','u-size-51+'];
 var ONCE = {}, QUEUE = [], SENDING = false, GC_READY = 0, HUSH = false;
 var SELFTEST = SRC.indexOf('selftest') === 0;   // self-tests send only "<event>.selftest*", never the real counts
 function track(name){
@@ -663,6 +664,48 @@ function trackOnce(name){
   }
   track(name);
 }
+/* ---------- unified funnel (marketing/FUNNEL_STANDARD.md, 12-06): extra u-* events next to the ones above, each once per tab;
+   every one also goes out as "<event>.mail" (this tab came in on a letter code or its -s pass-on) or "<event>.web".
+   u-size-<band>: the most sizes with the designer's own numbers in one pattern; the highest band sent is kept in kg.u.size and
+   every band between it and a new one is sent once, so u-size-X counts browsers whose data ever reached X. ---------- */
+var U_ONCE = {}, U_MAIL = /^(kga|kgc|kgb|kgshare|kgbshare)$/.test(SRC), U_SZ = null;
+var U_BANDS = [[1, '1'], [2, '2'], [3, '3-5'], [6, '6-10'], [11, '11-20'], [21, '21-50'], [51, '51+']];
+function uSend(n){ track(n); if(!SELFTEST) track(n + (U_MAIL ? '.mail' : '.web')); }
+function uOnce(n){ if(HUSH || U_ONCE[n]) return; U_ONCE[n] = 1; uSend(n); }
+function uSize(c){
+  if(SELFTEST || HUSH) return;
+  var k = -1; U_BANDS.forEach(function(b, i){ if(c >= b[0]) k = i; });
+  if(U_SZ === null){ U_SZ = -1; try{ var h = parseInt(localStorage.getItem('kg.u.size'), 10); if(h >= 0 && h < U_BANDS.length) U_SZ = h; }catch(e){} }
+  if(k <= U_SZ) return;
+  for(var i = U_SZ + 1; i <= k; i++) uSend('u-size-' + U_BANDS[i][1]);
+  U_SZ = k; try{ localStorage.setItem('kg.u.size', String(k)); }catch(e){}
+}
+function uToday(){ var d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
+/* the day own data was first seen here (kg.u.day); opening the page on a later day with own data still saved is u-return */
+function uDay(own, atLoad){
+  if(SELFTEST) return;
+  try{
+    var t = parseInt(localStorage.getItem('kg.u.day'), 10);
+    if(!own){ if(atLoad) localStorage.removeItem('kg.u.day'); return; }
+    if(!(t > 0)) localStorage.setItem('kg.u.day', String(uToday()));
+    else if(atLoad && t < uToday()) uOnce('u-return');
+  }catch(e){}
+}
+/* own numbers = width/length/measurement cells that are not the example's (or the copied example's) numbers, as in ownRows.
+   Tweaks to the example don't count (FUNNEL_STANDARD): in the example it takes a whole row of their own numbers (ownRows >= 1). */
+function uOwnCols(p){
+  if(p.ex && ownRows(p) < 1) return 0;
+  var base = p.ex ? baseVals(example()) : (p.exv || {}), f = p.unit === 'cm' ? 2.54 : 1, cols = {};
+  p.rows.forEach(function(r){
+    if(r.kind !== 'w' && r.kind !== 'l' && r.kind !== 'm') return;
+    var b = base[r.id] || [];
+    r.vals.forEach(function(v, i){ if(i >= p.sizes.length) return; var x = KG.num(v), y = KG.num(b[i]); if(x != null && (y == null || Math.abs(x - y * f) > 0.02 * f)) cols[i] = 1; });
+  });
+  return Object.keys(cols).length;
+}
+function uOwnMax(){ var c = 0; Object.keys(S.pats).forEach(function(id){ c = Math.max(c, uOwnCols(S.pats[id])); }); return c; }
+function uCheck(){ if(uOwnCols(P()) > 0) uOnce('u-start'); var c = uOwnMax(); if(c > 0){ uSize(c); uDay(true, false); } }
+function uExport(any){ if(any || uOwnCols(P()) > 0) uOnce('u-export'); }   // the example as it came doesn't count; the share link always does
 
 /* ---------- state ---------- */
 function lsGet(k, d){ try{ var t = localStorage.getItem(k); return t ? JSON.parse(t) : d; }catch(e){ return d; } }
@@ -754,7 +797,7 @@ function isPro(){ return !!(PRO.email || PRO.gift); }
 function say(t){ var el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(say.t); say.t = setTimeout(function(){ el.classList.remove('on'); }, 4200); }
 /* a limit says so where the designer is working; it doesn't pull the page down to the price (attack r1 #7) */
 function proGate(why, ev, where){
-  track('pro-limit'); if(ev) track(ev);
+  track('pro-limit'); if(ev) track(ev); uOnce('u-wall');
   var t = why + ' needs Pro (' + BUY.life.price + ' once or ' + BUY.month.price + ' a month).';
   var el = $(where || 'gateNote'); if(el){ el.innerHTML = esc(t) + ' <a href="#proSec">See Pro</a>'; el.hidden = false; } else say(t);
 }
@@ -931,7 +974,7 @@ function renderText(){
 function renderAll(){ renderTop(); renderTable(); renderChips(); renderResults(); renderPro(); }
 
 /* ---------- usage signals ---------- */
-function started(){ trackOnce('tool-start'); }
+function started(){ trackOnce('tool-start'); uCheck(); }
 /* "Their own grade": at least 3 sizes and 2 width/length rows with 3+ readable numbers each that are not the example's own numbers
    (an edited example and a copy of it count where the designer changed them). */
 function ownRows(p){
@@ -947,14 +990,14 @@ function ownRows(p){
 function gradeOk(p){ return p.sizes.length >= 3 && ownRows(p) >= 2; }
 function checkUse(){
   var p = P(); if(!G || !gradeOk(p)) return;
-  trackOnce('grade-made');
+  trackOnce('grade-made'); uOnce('u-result');
   p.rows.forEach(function(r){
     var row = G.rows[r.key];
     if(r.kind === 's' && row && row.cells.some(function(c){ return c && !c.error && c.events; })) trackOnce('shaping-used');
     if(r.kind === 'f' && row && row.cells.some(function(c){ return c && !c.unread; })) trackOnce('formula-used');
   });
 }
-function copied(){ trackOnce(gradeOk(P()) ? 'text-copy' : 'text-copy-ex'); }   // the last step only counts on their own grade
+function copied(){ trackOnce(gradeOk(P()) ? 'text-copy' : 'text-copy-ex'); uExport(false); }   // the last step only counts on their own grade
 
 /* ---------- actions ---------- */
 function row(id){ var r = null; P().rows.forEach(function(x){ if(x.id === id) r = x; }); return r; }
@@ -1074,7 +1117,7 @@ function downloadCsv(){
   var blob = new Blob(['﻿' + csv], {type: 'text/csv'});
   var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (p.name || 'pattern').replace(/[^A-Za-z0-9 _-]+/g, '').trim().replace(/\s+/g, '-').slice(0, 40).toLowerCase() + '-grading.csv'; document.body.appendChild(a); a.click();
   setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
-  track('csv');
+  track('csv'); uExport(false);
 }
 function insertChip(t){
   var ta = $('tpl'), s = ta.selectionStart || ta.value.length, e = ta.selectionEnd || s;
@@ -1200,8 +1243,8 @@ document.addEventListener('click', function(e){
       if(!/\d/.test($('out').textContent)){ say('Nothing to copy yet: write your wording on the left.'); return; }
       copyText($('out').textContent).then(function(ok){ say(ok ? 'Pattern text copied. Paste it into your pattern.' : 'Couldn\'t copy. Select the text and copy it by hand.'); if(ok) copied(); });
       return;
-    case 'btnPrint': track('text-print'); window.print(); return;
-    case 'btnShare': var L = shareLink(); copyText(L).then(function(ok){ say(ok ? 'Link copied. Paste it into an email, a message or a group post.' : 'Couldn\'t copy. The link is ' + L); }); trackOnce('share-copy'); return;
+    case 'btnPrint': track('text-print'); uExport(false); window.print(); return;
+    case 'btnShare': var L = shareLink(); copyText(L).then(function(ok){ say(ok ? 'Link copied. Paste it into an email, a message or a group post.' : 'Couldn\'t copy. The link is ' + L); }); trackOnce('share-copy'); uExport(true); return;
     case 'btnUnlock': unlock(); return;
     case 'buyLife': buyClick(e, t, 'life'); return;
     case 'buyMonth': buyClick(e, t, 'month'); return;
@@ -1240,6 +1283,7 @@ if(GC_CODE){ var gs = document.createElement('script'); gs.async = true; gs.src 
   var boughtNow = q.get('bought') === '1';
   if(boughtNow){ try{ sessionStorage.setItem('kg.bought', '1'); q.delete('bought'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q.toString() : '') + location.hash); }catch(e){} }   // a reload doesn't count it again (attack r2 #6)
   if(boughtNow){ trackOnce('bought-return'); seenPro = true; if(!isPro()) setTimeout(function(){ $('proSec').scrollIntoView(); $('proKey').focus(); }, 400); }   // back from paying: not a pro-view
+  var uc = uOwnMax(); uDay(uc > 0, true); if(uc > 0) uSize(uc);   // u-return, and the size band of data saved before this visit
   if(via.indexOf('selftest') === 0 && q.get('fire') === 'all') ALL_EV.forEach(function(n){ track(n); });   // live check only: every event once, all tagged .selftest*
 })();
 window.KGP = {state: function(){ return S; }, grade: function(){ return G; }, pending: function(){ return QUEUE.length + (SENDING ? 1 : 0); }, queue: function(){ return QUEUE.slice(); }};   // for tests
