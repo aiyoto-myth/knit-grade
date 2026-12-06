@@ -675,7 +675,8 @@ function uOnce(n){ if(HUSH || U_ONCE[n]) return; U_ONCE[n] = 1; uSend(n); }
 function uSize(c){
   if(SELFTEST || HUSH) return;
   var k = -1; U_BANDS.forEach(function(b, i){ if(c >= b[0]) k = i; });
-  if(U_SZ === null){ U_SZ = -1; try{ var h = parseInt(localStorage.getItem('kg.u.size'), 10); if(h >= 0 && h < U_BANDS.length) U_SZ = h; }catch(e){} }
+  if(U_SZ === null) U_SZ = -1;
+  try{ var h = parseInt(localStorage.getItem('kg.u.size'), 10); if(h >= 0 && h < U_BANDS.length && h > U_SZ) U_SZ = h; }catch(e){}   // read each time: another tab may have sent a band
   if(k <= U_SZ) return;
   for(var i = U_SZ + 1; i <= k; i++) uSend('u-size-' + U_BANDS[i][1]);
   U_SZ = k; try{ localStorage.setItem('kg.u.size', String(k)); }catch(e){}
